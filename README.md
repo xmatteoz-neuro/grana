@@ -121,7 +121,7 @@ The code, its comments and the saved data are in Italian.
 | `web/` | Grana itself: engine, presets, interface. It also opens in a browser |
 | `mac/` | The window, the menus, the library on disk and the MCP helper, in Swift |
 | `icon/` | The layered icon, to open with Icon Composer |
-| `sito/` | The website. Its discs are drawn by the same engine |
+| `sito/` | The website. The whole page is drawn by the same engine |
 | `scripts/` | Build, checks, disk image and website |
 | `docs/` | The images on this page |
 

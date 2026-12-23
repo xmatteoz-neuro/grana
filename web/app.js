@@ -949,6 +949,7 @@ function start(h) {
   engine && (engine.onrestore = () => { cache.clear(); build(); dirty(); });
   D = normalize(h?.doc || mem.get('draft', null) || fromModel(PRESETS[0])); curId = mem.get('cur', null); baseJ = mem.get('base', '') || Lib.strip(D); if (!TABS[tab]) tab = 'gradiente';
   if (!engine) return; ready = Lib.init(libChanged); wire(); syncPlay(); needImg(); commit(); build(); dirty();
+  if (!GranaNative) try { const a = JSON.parse(sessionStorage.getItem('grana.arriva')); sessionStorage.removeItem('grana.arriva'); if (a) window.GranaApp.open(a.modello ? fromModel(PRESETS.find(p => p.name === a.modello)) : a); } catch {} // il gradiente fatto sul sito
   setInterval(() => stash(true), 120000); addEventListener('visibilitychange', () => { if (document.hidden) stash(true); });
   if (window.claude?.use) { window.claude.use('downloads').then(d => { dl = d; dlReady = true; }).catch(() => { dlReady = true; }); }
 }

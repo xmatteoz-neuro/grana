@@ -1,56 +1,198 @@
-/* Il sito parte dalle immagini ferme di sito/img. Quando il motore di Grana è pronto, disco, modelli, oro e mare diventano vivi. */
-const $ = s => document.querySelector(s), calma = matchMedia('(prefers-reduced-motion: reduce)').matches, px = Math.min(devicePixelRatio || 1, 2), dolce = k => 1 - (1 - Math.min(1, Math.max(0, k))) ** 3;
-const ferma = (f, w, h, alt = '') => el('img', { src: `img/${f}.webp`, width: w, height: h, alt, loading: 'lazy', decoding: 'async' }), pronti = [];
+/* Il motore è lo stesso dell'app, ma ridisegnare tutto lo schermo costa caro. Per restare fluidi anche sui dispositivi lenti:
+   - ogni scena si disegna una volta sola, a strisce sottili, una per fotogramma; poi si muove solo con trasformazioni e ritagli CSS;
+   - all'avvio si misura la scheda grafica: da lì dipendono altezza delle strisce, risoluzione e quali parti restano vive;
+   - non parte lavoro nuovo finché la scheda grafica non ha finito quello prima: se resta indietro si abbassa la risoluzione, non i fotogrammi;
+   - la lente ridisegna solo il quadrato che copre; tele e scritte lontane dallo schermo si liberano. */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], el = (t, o = {}, ...f) => { const n = Object.assign(document.createElement(t), o); n.append(...f); return n; };
+const mix = (a, b, k) => a + (b - a) * k, lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), dolce = k => { k = lim(k); return k * k * (3 - 2 * k); }, calma = matchMedia('(prefers-reduced-motion: reduce)').matches, fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+let W = innerWidth, H = innerHeight, motore, costo = 40, base = 40, vivo = false, libero = true, segno = null, segnoT = 0, usato = false; // costo: millisecondi per milione di pixel
+const palco = () => { const p = $('.palco'); W = document.documentElement.clientWidth; H = p.clientHeight; };
 
-/* ---------- il disco in alto: luci da trascinare, materiali da cambiare ---------- */
-{
-  const box = $('#sole'), c = box.querySelector('canvas'); let doc = sole(MATERIE[0][1]), sporco = 0;
-  const rifai = () => { if (motore && !sporco) sporco = requestAnimationFrame(() => { sporco = 0; dipingi(c, doc); }); };
-  const scelte = MATERIE.map(([nome, fx], i) => { const b = el('button', { type: 'button' }, ferma('m' + i, 120, 120), nome); b.setAttribute('aria-pressed', !i); b.onclick = () => { const p = doc.points; doc = sole(fx); doc.points = p; scelte.forEach(s => s.setAttribute('aria-pressed', s === b)); rifai(); }; return b; });
-  $('#materie div').append(...scelte); $('#materie').hidden = false;
-  pronti.push(() => {
-    c.width = c.height = Math.round(Math.min(box.clientWidth * px, 1400)); const invito = el('span', { className: 'invito', textContent: 'Drag the light' }); invito.style.left = LUCI[0].x * 100 + '%'; invito.style.top = LUCI[0].y * 100 + '%';
-    doc.points.forEach((p, i) => {
-      const b = el('button', { className: 'luce', type: 'button' }); b.style.setProperty('--c', p.c); b.setAttribute('aria-label', `Light ${i + 1}, use the arrow keys to move it`); box.append(b);
-      const metti = (x, y) => { const q = doc.points[i], r = Math.hypot(x - .5, y - .5), m = r > .47 ? .47 / r : 1; q.x = .5 + (x - .5) * m; q.y = .5 + (y - .5) * m; b.style.left = q.x * 100 + '%'; b.style.top = q.y * 100 + '%'; rifai(); }; metti(p.x, p.y);
-      b.onpointerdown = e => { b.setPointerCapture(e.pointerId); invito.style.opacity = 0; }; b.onpointermove = e => { if (!b.hasPointerCapture(e.pointerId)) return; const r = box.getBoundingClientRect(); metti((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); };
-      b.onkeydown = e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d) { e.preventDefault(); invito.style.opacity = 0; metti(doc.points[i].x + d[0] * .02, doc.points[i].y + d[1] * .02); } };
-    });
-    box.append(invito); dipingi(c, doc); box.classList.add('vivo');
-  });
+/* ---------- disegno ---------- */
+function tessera(g, d, x, y, w, h, k, dx, dy, o) { // un rettangolo del foglio, in pixel della tela
+  const c = motore.canvas; if (motore.lost) return; if (c.width < w) c.width = Math.ceil(w); if (c.height < h) c.height = Math.ceil(h);
+  motore.gl.bindFramebuffer(motore.gl.FRAMEBUFFER, null); motore.draw(d, w, h, { x, y, scale: k, ...o }); usato = true; g.drawImage(c, 0, c.height - h, w, h, dx, dy, w, h);
+}
+const istante = (d, t) => t === undefined ? {} : { t, frame: Math.floor(t * d.anim.dur * d.anim.gfps + 1e-6) };
+const nitido = (w, h) => Math.min(devicePixelRatio || 1, 2, Math.sqrt(lim(420 / costo, .5, 3.2) * 1e6 / (w * h))), rapido = (w, h, ms = 8) => Math.min(1, Math.max(.35, Math.sqrt(ms / costo * 1e6 / (w * h))));
+const scorta = [], coda = []; let occupato = 0;
+/* Un quadro è un riquadro disegnato dal motore. doc() dà il documento, scritta il testo del DOM da passare al motore, t l'istante */
+class Quadro {
+  constructor(box, doc, { scritta, riga, t, dove, dim } = {}) { Object.assign(this, { box, doc, scritta, t, dove: dove || box, dim, id: 'q' + ++occupato, sporco: true, vicino: false, tela: null, giro: 0 }); tutti.push(this); }
+  misure() { return this.dim ? this.dim() : [this.box.clientWidth, this.box.clientHeight]; }
+  documento() { const [w, h] = this.misure(), d = this.doc(w, h); if (this.scritta && !d.img.id) { if (!motore.imgs.has(this.id)) this.stampa(w, h); conScritta(d, this.id, w, h, this.piega && { warp: this.piega }); } return d; }
+  stampa(w, h) { // il testo del DOM, nello stesso punto e con lo stesso corpo, diventa l'immagine che il motore deforma
+    const k = Math.min(1.5, 1700 / w), c = el('canvas', { width: Math.round(w * k), height: Math.round(h * k) }), g = c.getContext('2d'); g.scale(k, k); g.fillStyle = this.scritta.dataset.col || '#fff3df';
+    for (const s of this.scritta.children) { const z = +s.dataset.z; g.font = `600 ${z}px ArchivoLargo`; g.letterSpacing = -z * .05 + 'px'; const m = g.measureText(s.textContent); g.fillText(s.textContent, +s.dataset.x, +s.dataset.y + (z * .8 - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent); }
+    motore.setImage(this.id, c);
+  }
+  chiedi() { this.sporco = true; if (this.vicino && vivo && !coda.includes(this)) coda.push(this); gira(); }
+  avvicina(si) { if (si === this.vicino) return; this.vicino = si; if (si) { if (this.sporco) this.chiedi(); } else { this.lavoro = null; const i = coda.indexOf(this); if (i >= 0) coda.splice(i, 1); if (this.tela && !this.dim) { this.tela.width = this.tela.height = 1; this.tela.remove(); this.tela = null; this.sporco = true; this.box.classList.remove('fatto'); } motore?.dropImage(this.id); } }
+  inizia() { const [w, h] = this.misure(), k = nitido(w, h), c = scorta.pop() || el('canvas'); c.className = 'tela'; c.width = Math.round(w * k); c.height = Math.round(h * k); const d = this.documento(); this.sporco = false; this.lavoro = { c, g: c.getContext('2d'), d, k, y: 0, o: istante(d, this.t?.()) }; }
+  striscia(px) { const L = this.lavoro, h = Math.min(L.c.height - L.y, Math.max(16, Math.floor(px / L.c.width))); tessera(L.g, L.d, 0, L.y / L.k, L.c.width, h, L.k, 0, L.y, L.o); L.y += h; if (L.y < L.c.height) return false; this.monta(L.c); return true; }
+  monta(c) { this.lavoro = null; const v = this.tela; this.tela = c; c.style.cssText = ''; v ? v.after(c) : this.dove.prepend(c); this.box.classList.add('fatto'); const via = () => { if (v) { v.remove(); v.style.cssText = ''; if (scorta.length < 2) scorta.push(v); else v.width = v.height = 1; } };
+    if (this.tinto && v && !calma) { this.tinto = false; c.animate({ clipPath: ['circle(0% at 50% 100%)', 'circle(150% at 50% 100%)'] }, { duration: 750, easing: 'cubic-bezier(.4,0,.2,1)' }).onfinish = via; } else { this.tinto = false; via(); } }
+  subito(o = {}, ms) { // ridisegna adesso a risoluzione ridotta; appena ci si ferma torna nitido
+    if (!vivo || !this.vicino || this.lavoro && !this.tela) return; const [w, h] = this.misure(), k = rapido(w, h, ms), d = this.documento(); this.lavoro = null; const i = coda.indexOf(this); if (i >= 0) coda.splice(i, 1);
+    if (!this.tela) { this.tela = scorta.pop() || el('canvas'); this.tela.className = 'tela'; this.dove.prepend(this.tela); this.box.classList.add('fatto'); } const c = this.tela, cw = Math.round(w * k), ch = Math.round(h * k); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+    tessera(c.getContext('2d'), d, 0, 0, cw, ch, k, 0, 0, istante(d, this.t?.())); clearTimeout(this.giro); if (o.poi !== false) this.giro = setTimeout(() => this.chiedi(), 220);
+  }
+}
+function smaltito(t) { // il segnaposto in fondo alla coda della scheda grafica dice quando il lavoro è finito davvero
+  if (!segno) return true; const g = motore.gl; if (!g.isContextLost() && g.getSyncParameter(segno, g.SYNC_STATUS) !== g.SIGNALED && t - segnoT < 1500) return false;
+  g.deleteSync(segno); segno = null; costo = t - segnoT > 40 ? Math.min(costo * 1.12, base * 3) : Math.max(base, costo * .995); return true;
+}
+const tutti = [], vive = new Set(); let raf = 0, sporcoScorri = true;
+const gira = () => { raf ||= requestAnimationFrame(passo); };
+function passo(t) {
+  raf = 0; libero = !vivo || smaltito(t); usato = false; if (sporcoScorri) { sporcoScorri = false; scorri(); } for (const f of vive) if (f(t) === false) vive.delete(f);
+  if (vivo && libero && !usato && coda.length) { let px = lim(5 / costo, .04, .7) * 1e6; coda.sort((a, b) => (b.prima | 0) - (a.prima | 0)); while (px > 2e4 && coda.length) { const q = coda[0]; if (!q.lavoro) { q.inizia(); if (q.scritta) px *= .5; } const y = q.lavoro.y, w = q.lavoro.c.width, L = q.lavoro; if (q.striscia(px)) coda.shift(); px -= (L.y - y) * w; } }
+  if (usato && !segno) { segno = motore.gl.fenceSync(motore.gl.SYNC_GPU_COMMANDS_COMPLETE, 0); motore.gl.flush(); segnoT = t; }
+  if ((coda.length && vivo || vive.size) && !document.hidden) gira();
 }
 
-/* ---------- i modelli: si muovono al passaggio del puntatore, o al tocco ---------- */
-if (!calma) document.querySelectorAll('#muro figure').forEach((f, i) => {
-  const c = el('canvas', { width: 360, height: 360 }); let d, giro = 0, da = 0; f.firstElementChild.append(c);
-  const passo = t => { dipingi(c, d, Math.max(0, t - da) / 1000 / d.anim.dur % 1); giro = requestAnimationFrame(passo); };
-  f.onpointerenter = () => { if (!motore) return; d ??= muroDoc(MURO[i][0]); cancelAnimationFrame(giro); da = performance.now(); giro = requestAnimationFrame(passo); }; f.onpointerleave = f.onpointercancel = () => { cancelAnimationFrame(giro); if (d) c.getContext('2d').clearRect(0, 0, 360, 360); };
-});
+/* ---------- scritte: ogni riga larga quanto lo schermo, finché ci sta ---------- */
+function componi(n, { x = lato(), y = 0, w = W - 2 * x, h, max = 1e4, giu = .5 }) {
+  const g = componi.g ||= el('canvas').getContext('2d'), R = [...n.children].filter(s => s.tagName === 'SPAN'); g.font = '600 100px ArchivoLargo'; g.letterSpacing = '-5px';
+  const m = R.map(s => { const b = g.measureText(s.textContent); return { s, l: -.02, z: 100 * w / (b.width + 5), passo: /[gpqyj]/.test(s.textContent) ? .98 : .86 }; }), alto = c => m.reduce((a, r) => a + Math.min(r.z, c) * r.passo, 0);
+  let a = 10, b = max; for (let i = 0; i < 24; i++) { const c = (a + b) / 2; alto(c) > h ? b = c : a = c; } let yy = y + (h - alto(a)) * giu; n.classList.add('posta');
+  for (const r of m) { const z = Math.min(r.z, a), X = x + r.l * z, Y = yy - z * .02; Object.assign(r.s.dataset, { z, x: X, y: Y }); r.s.style.cssText = `font-size:${z}px;transform:translate(${X}px,${Y}px)`; yy += z * r.passo; } return yy;
+}
+const lato = () => parseFloat(getComputedStyle(document.body).getPropertyValue('--l')) || lim(W * .017, 16, 28);
 
-/* ---------- l'oro in ciclo ---------- */
-pronti.push(() => {
-  const c = $('#oro'), b = $('#pausa'), k = Math.min(1, 1280 / c.clientWidth); c.width = Math.round(c.clientWidth * k); c.height = Math.round(c.clientHeight * k); const d = oroDoc(c.width, c.height);
-  let va = !calma, dentro = false, giro = 0, fase = 0, prima = 0; const via = () => { if (!giro) giro = requestAnimationFrame(passo); };
-  function passo(t) { giro = 0; if (!va || !dentro || document.hidden) { prima = 0; return; } if (t - prima > 30) { fase = (fase + (prima ? Math.min(t - prima, 100) : 0) / 12000) % 1; prima = t; dipingi(c, d, fase); } via(); }
-  const nome = () => { b.textContent = va ? 'Pause' : 'Play'; }; nome(); b.hidden = false; b.onclick = () => { va = !va; nome(); via(); }; document.addEventListener('visibilitychange', via); new IntersectionObserver(v => { dentro = v[0].isIntersecting; via(); }).observe(c);
-});
+/* ---------- materiali: una scena apre un cerchio dentro l'altra ---------- */
+const centri = [[.5, .5], [.7, .45], [.24, .6], [.62, .36], [.38, .5], [.78, .6], [.3, .4]];
+class Rullo {
+  constructor(sez, quadri, c = centri) { Object.assign(this, { sez, quadri, c, i: -1 }); }
+  scorri(p) {
+    const n = this.quadri.length, f = p * n, i = Math.min(n - 1, Math.floor(f)), k = i ? dolce((f - i) / .62) : 1; // ogni scena si apre nella prima parte del suo tratto e poi resta
+    this.quadri.forEach((q, j) => { const s = q.box, on = j === i || j === i - 1 && k < 1; s.style.visibility = on ? 'visible' : 'hidden'; if (!on) return; if (j < i || k >= 1) { s.style.clipPath = 'none'; s.style.opacity = 1; return; } if (calma) { s.style.opacity = k; return; } const [x, y] = j === 1 && this.inizio ? this.inizio() : this.c[j % this.c.length]; const r0 = j === 1 && this.inizio && k > 0 ? lente.lato() * .5 : 0; s.style.clipPath = `circle(${mix(r0, Math.hypot(Math.max(x, 1 - x) * W, Math.max(y, 1 - y) * H), k).toFixed(1)}px at ${x * 100}% ${y * 100}%)`; });
+    if (i !== this.i) { this.i = i; this.cambia?.(i); } this.k = k; this.f = f;
+  }
+  vicini(vista) { this.quadri.forEach((q, j) => { q.prima = j === this.i; q.avvicina(vista && Math.abs(j - this.i) <= 1); }); }
+}
+const valori = {}, rulloM = new Rullo($('#materie'), $$('#materie .scena').map(s => {
+  const nome = s.dataset.mat, m = MATERIE[nome]; valori[nome] = m.v; const q = new Quadro(s, (w, h) => materia(nome, w, h, valori[nome]), { scritta: s.querySelector('.scritta') });
+  if (m.nome) { const r = el('input', { type: 'range', min: m.da, max: m.a, value: m.v }), o = el('output', { textContent: m.v + m.u }); s.querySelector('.cartellino').append(el('label', {}, m.nome, r, o));
+    const metti = v => { v = Math.round(v); if (v === valori[nome]) return; valori[nome] = v; r.value = v; o.textContent = v + m.u; q.daFare = true; vive.add(q.muovi); gira(); }; q.muovi = () => { if (!libero) return; if (q.daFare) { q.daFare = false; q.subito({}, 11); } return false; }; r.oninput = () => metti(+r.value);
+    if (fine) s.onpointermove = e => { if (costo < 26 && e.target.closest('.cartellino') === null && rulloM.k >= 1) metti(mix(m.da, m.a, e.clientX / W)); }; }
+  return q;
+}));
+
+/* ---------- la lente dell'apertura ---------- */
+const lente = { c: $('#lente'), x: .6, y: .5, tx: .6, ty: .5, da: -1e9, prima: 0 };
+lente.lato = () => Math.round(Math.min(W, H) * (W < 700 ? .5 : .42)); rulloM.inizio = () => [lente.x, lente.y];
+lente.passo = t => {
+  if (rulloM.i > 0 || !lente.vista) { lente.c.style.opacity = 0; return false; } const mio = t - lente.da < 2600; if (!mio && !calma) { const a = t / 5200; lente.tx = .5 + Math.cos(a) * .3; lente.ty = .47 + Math.sin(a * 1.6) * .2; }
+  if (!libero || !mio && t - lente.prima < 31) return; lente.prima = t; const f = mio ? .22 : .06; lente.x = mix(lente.x, lente.tx, f); lente.y = mix(lente.y, lente.ty, f);
+  const L = lente.lato(), S = Math.round(L * 1.012), k = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(7 / costo * 1e6) / S), n = Math.round(S * k), q = rulloM.quadri[0], c = lente.c; if (!q.tela) return; if (c.width !== n) { c.width = c.height = n; c.style.width = c.style.height = S + 'px'; }
+  const d = q.documento(); Object.assign(d.fx.liquid, { on: true, kind: 'lente', x: lente.x, y: lente.y, size: L * 720 / Math.sqrt(W * H), refr: 62, disp: 45, edge: 62, zoom: 24, hi: 80, shadow: 0 }); const x = lente.x * W - S / 2, y = lente.y * H - S / 2; tessera(c.getContext('2d'), d, x, y, n, n, k, 0, 0); c.style.transform = `translate(${x}px,${y}px)`; c.style.opacity = 1;
+  if (calma && Math.hypot(lente.x - lente.tx, lente.y - lente.ty) < .001) return false;
+};
+{ const s = $('#materie .scena'), va = e => { if (e.target.closest('a')) return; const r = s.getBoundingClientRect(); lente.tx = (e.clientX - r.left) / W; lente.ty = (e.clientY - r.top) / H; lente.da = performance.now(); if (vivo) { vive.add(lente.passo); gira(); } }; s.addEventListener('pointermove', va); s.addEventListener('pointerdown', va); }
+function piega() { // all'avvio il titolo si piega e torna a posto; un clic lo rifà
+  const q = rulloM.quadri[0]; if (calma || costo > 30 || q.piegando) return; q.piegando = true; const t0 = performance.now(); lente.c.style.visibility = 'hidden';
+  vive.add(t => { if (!libero) return; const k = lim((t - t0) / 1700); q.piega = Math.round(100 * Math.sin(Math.PI * k ** .6) ** 2 * (1 - k * .35)); if (rulloM.i > 0) q.piega = 0; q.subito({ poi: k >= 1 }, 11); if (k >= 1 || rulloM.i > 0) { q.piega = 0; q.piegando = false; lente.c.style.visibility = ''; q.chiedi(); return false; } }); gira();
+}
+$('#materie .scena').addEventListener('click', e => { if (!e.target.closest('a') && vivo) piega(); });
+
+/* ---------- la finestra dell'app: il gradiente a tutto schermo ci si rimpicciolisce dentro ---------- */
+const FOGLIO = { x: 0, y: 0, w: .7, h: .7, ...window.FOGLIO_APP }, fin = { win: $('.win'), foglio: $('.foglio'), img: $('.win img') };
+const qF = new Quadro(fin.foglio, (w, h) => tuoDoc(1600, 1000, MATERIE.Grain.fx(1)), { dim: () => [1600, 1000] });
+qF.monta = function (c) { const g = fin.foglio.querySelector('canvas'); this.lavoro = null; g.width = c.width; g.height = c.height; g.getContext('2d').drawImage(c, 0, 0); if (scorta.length < 2) scorta.push(c); };
+qF.subito = function () { if (!vivo) return; const g = fin.foglio.querySelector('canvas'), k = Math.min(rapido(1600, 1000, 9), fin.F.w * Math.min(devicePixelRatio, 1.5) / 1600), w = Math.round(1600 * k), h = Math.round(1000 * k); if (g.width !== w) { g.width = w; g.height = h; } tessera(g.getContext('2d'), this.doc(), 0, 0, w, h, k, 0, 0); clearTimeout(this.giro); this.giro = setTimeout(() => this.chiedi(), 250); };
+fin.luci = LUCI.map((l, i) => { const b = el('button', { className: 'luce', type: 'button', ariaLabel: `Light ${i + 1}, arrow keys move it` }), metti = (x, y) => { tuo.luci[i] = [lim(x), lim(y)]; b.style.left = lim(x) * 100 + '%'; b.style.top = lim(y) * 100 + '%'; }; b.setAttribute('aria-label', b.ariaLabel); metti(...tuo.luci[i]);
+  const cambia = (x, y) => { metti(x, y); qF.daFare = true; vive.add(fin.muovi); gira(); fin.invito.style.opacity = 0; segna(qF); };
+  b.onpointerdown = e => b.setPointerCapture(e.pointerId); b.onpointermove = e => { if (!b.hasPointerCapture(e.pointerId)) return; const r = fin.foglio.getBoundingClientRect(); cambia((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); }; b.onkeydown = e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d) { e.preventDefault(); cambia(tuo.luci[i][0] + d[0] * .02, tuo.luci[i][1] + d[1] * .02); } }; return b; });
+fin.muovi = () => { if (!libero) return; if (qF.daFare) { qF.daFare = false; qF.subito(); } return false; }; fin.invito = el('span', { className: 'invito', textContent: 'Drag the light' }); fin.foglio.append(...fin.luci, fin.invito);
+fin.posa = () => {
+  const l = lato(), stretto = W < 820, testa = componi($('#finestra .scritta'), { x: l, y: stretto ? 28 : 30, h: stretto ? H * .16 : H * .17, giu: 0 }), sotto = stretto ? H - 230 : H - 96, a = sotto - testa - 28, w = Math.min(stretto ? W - 2 * l : W - 2 * l - Math.max(330, W * .27), a * 1.6), h = w / 1.6, x = (W - w) / 2, y = testa + 20 + Math.max(0, (a - h) / 2);
+  Object.assign(fin.win.style, { left: x + 'px', top: y + 'px', width: w + 'px' }); fin.F = { x: x + FOGLIO.x * w, y: y + FOGLIO.y * h, w: FOGLIO.w * w, h: FOGLIO.h * h }; Object.assign(fin.foglio.style, { left: FOGLIO.x * 100 + '%', top: FOGLIO.y * 100 + '%', width: FOGLIO.w * 100 + '%', height: FOGLIO.h * 100 + '%' });
+  const [u, d] = $$('.cifra'); if (stretto) { u.style.cssText = `left:${l}px;top:${y + h + 24}px`; d.style.cssText = `left:${W / 2}px;top:${y + h + 24}px`; } else { u.style.cssText = `left:${l}px;top:${y}px`; d.style.cssText = `right:${l}px;top:${y}px`; }
+  fin.invito.style.left = tuo.luci[2][0] * 100 + '%'; fin.invito.style.top = tuo.luci[2][1] * 100 + '%';
+};
+fin.scorri = p => { const k = dolce((p - .06) / .58), F = fin.F, s0 = Math.max(W / F.w, H / F.h) * 1.002, s = s0 ** (1 - k), cx = mix(W / 2, F.x + F.w / 2, k), cy = mix(H / 2, F.y + F.h / 2, k); fin.foglio.style.transform = `translate(${cx - F.w * s / 2 - F.x}px,${cy - F.h * s / 2 - F.y}px) scale(${s})`; const S = $('#finestra').style; S.setProperty('--b', dolce((k - .72) / .2)); S.setProperty('--a', dolce((k - .8) / .2)); S.setProperty('--m', k > .985 ? 1 : 0); fin.foglio.style.pointerEvents = k > .985 ? 'auto' : 'none'; };
+
+/* ---------- 218 modelli su un prato di dischi ---------- */
+const prato = { c: $('#prato'), g: $('#prato').getContext('2d'), x: 0, y: 0, vx: 0, vy: 0, su: -1, giro: 0 }, LATO = 15; let atlante, chiesto = false;
+const celle = [[0, 0]]; for (let n = 1; celle.length < PRESETS.length; n++) { let q = n, r = 0; for (const [a, b] of [[-1, 1], [-1, 0], [0, -1], [1, -1], [1, 0], [0, 1]]) for (let i = 0; i < n; i++) { celle.push([q, r]); q += a; r += b; } } const punti = celle.slice(0, PRESETS.length).map(([q, r]) => [q + r / 2, r * .866]);
+prato.posa = () => { const l = lato(), giu = componi($('#campo .scritta'), { x: l, y: 26, h: H * .3, giu: 0 }), k = Math.min(devicePixelRatio || 1, 2), c = prato.c; prato.testa = giu; prato.cy = giu + (H - 90 - giu) * .47; prato.S = lim(Math.min(W * .52, (H - giu) * .44), 130, 300); prato.Rx = Math.max(W * .54, prato.S * 1.3); prato.Ry = Math.max((H - giu) * .62, prato.S * 1.2); c.width = W * k; c.height = c.clientHeight * k; prato.k = k; $('.nome').style.transform = `translate(-50%,${prato.cy + prato.S * .46 - 66}px)`; prato.disegna(); };
+prato.dove = i => { const dx = (punti[i][0] - prato.x) * prato.S, dy = (punti[i][1] - prato.y) * prato.S, q = Math.hypot(dx / prato.Rx, dy / prato.Ry), t = Math.tanh(q), k = q > 1e-4 ? t / q : 1; return [W / 2 + dx * k, prato.cy + dy * k, prato.S * .92 * Math.min(k, (1 - t * t) * 1.12 + .015)]; };
+prato.disegna = () => { const { g, k } = prato, C = 150; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H + 200); if (!atlante) return; let m = 0, dm = 1e9; for (let i = 0; i < punti.length; i++) { const [x, y, s] = prato.dove(i), d = Math.hypot(x - W / 2, y - prato.cy); if (d < dm) { dm = d; m = i; } if (s < 4 || y + s / 2 < prato.testa * .3) continue; const sfuma = lim((y - s / 2 - prato.testa + 60) / 60); if (!sfuma) continue; g.globalAlpha = sfuma; g.drawImage(atlante, i % LATO * C, Math.floor(i / LATO) * C, C, C, x - s / 2, y - s / 2, s, s); } g.globalAlpha = 1; if (m !== prato.su) { prato.su = m; $('#apri').textContent = NOMI[m]; $('#fuoco').style.opacity = 0; } };
+prato.passo = t => {
+  if (!prato.vista || !$('#aperto').hidden) return false; const P = prato, dt = Math.min(40, t - (P.t || t)) / 16.7; P.t = t; let moto = true;
+  if (P.preso) {} else if (P.meta) { P.x = mix(P.x, P.meta[0], .16); P.y = mix(P.y, P.meta[1], .16); if (Math.hypot(P.x - P.meta[0], P.y - P.meta[1]) < .002) { [P.x, P.y] = P.meta; P.meta = null; } }
+  else if (Math.hypot(P.vx, P.vy) > .004) { P.x += P.vx * dt; P.y += P.vy * dt; P.vx *= .94 ** dt; P.vy *= .94 ** dt; } else if (P.lancio) { P.lancio = false; P.meta = punti[P.su]; } else moto = false;
+  const r = Math.hypot(P.x, P.y); if (r > 8) { P.x *= 8 / r; P.y *= 8 / r; } if (moto || P.preso) { P.disegna(); P.fermo = t; return; }
+  if (vivo && costo < 60 && t - P.fermo > 260 && !calma) { if (libero && t - (P.g30 || 0) > 40) { P.g30 = t; const s = Math.round(P.S * .92), n = Math.round(s * Math.min(devicePixelRatio, 1.6)), c = $('#fuoco'); if (P.docI !== P.su) { P.docI = P.su; P.doc = normalize(deep(PRESETS[P.su], { w: 340, h: 340, anim: { on: true }, fx: { grain: { size: 1.2 } } })); P.inizio = t; } if (c.width !== n) { c.width = c.height = n; c.style.width = c.style.height = s + 'px'; } const u = (t - P.inizio) / 1000 / P.doc.anim.dur % 1; tessera(c.getContext('2d'), P.doc, 0, 0, n, n, n / 340, 0, 0, istante(P.doc, u)); const [x, y] = P.dove(P.su); c.style.transform = `translate(${x - s / 2}px,${y - s / 2}px)`; c.style.opacity = 1; } } else if (t - P.fermo > 400 && (!vivo || calma || costo >= 60)) return false;
+};
+prato.vai = () => { vive.add(prato.passo); gira(); }; prato.verso = i => { prato.vx = prato.vy = 0; prato.meta = punti[i]; prato.vai(); };
+{
+  const P = prato, c = P.c; let ux, uy, ut, mosso;
+  c.onpointerdown = e => { c.setPointerCapture(e.pointerId); P.preso = true; P.meta = null; ux = e.clientX; uy = e.clientY; ut = e.timeStamp; mosso = 0; P.vx = P.vy = 0; P.vai(); };
+  c.onpointermove = e => { if (!P.preso) return; const dx = (e.clientX - ux) / P.S, dy = (e.clientY - uy) / P.S, dt = Math.max(4, e.timeStamp - ut) / 16.7; mosso += Math.abs(e.clientX - ux) + Math.abs(e.clientY - uy); P.x -= dx; P.y -= dy; P.vx = mix(P.vx, -dx / dt, .5); P.vy = mix(P.vy, -dy / dt, .5); ux = e.clientX; uy = e.clientY; ut = e.timeStamp; };
+  c.onpointercancel = () => { P.preso = false; P.lancio = true; }; c.onpointerup = e => { if (!P.preso) return; P.preso = false; P.lancio = true; if (e.timeStamp - ut > 80) P.vx = P.vy = 0; if (mosso > 6) return; const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let m = -1; punti.forEach((_, i) => { const [a, b, s] = P.dove(i); if (Math.hypot(a - x, b - y) < s / 2) m = i; }); P.lancio = false; if (m === P.su && !P.meta) aperto(m); else if (m >= 0) P.verso(m); };
+  c.onkeydown = e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [-.5, -.866], ArrowDown: [.5, .866] }[e.key]; if (d) { e.preventDefault(); const [x, y] = punti[P.meta ? punti.indexOf(P.meta) : P.su]; let m = 0, dm = 9; punti.forEach((p, i) => { const q = Math.hypot(p[0] - x - d[0], p[1] - y - d[1]); if (q < dm) { dm = q; m = i; } }); P.verso(m); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); aperto(P.su); } };
+  $('#apri').onclick = () => aperto(P.su); $('#porta').onclick = () => porta({ modello: PRESETS[P.su].name });
+}
+const qA = new Quadro($('#aperto'), (w, h) => { const d = normalize(deep(PRESETS[prato.su], {})), k = Math.max(w / d.w, h / d.h); return normalize(deep(d, { w: Math.round(w / k), h: Math.round(h / k) })); });
+qA.misure = () => { const [w, h] = [W, $('#campo').clientHeight]; return [w, h]; }; qA.inizia = function () { const [w, h] = this.misure(), d = this.doc(w, h), n = nitido(w, h), c = scorta.pop() || el('canvas'); c.className = 'tela'; c.width = Math.round(w * n); c.height = Math.round(h * n); this.sporco = false; this.lavoro = { c, g: c.getContext('2d'), d, k: c.width / d.w, y: 0, o: {} }; };
+function aperto(i) { if (!vivo) return; const a = $('#aperto'), y = prato.cy, r0 = prato.S * .46, C = Math.hypot(W / 2, Math.max(y, H - y)) * 1.05; qA.monta = function (c) { Quadro.prototype.monta.call(this, c); a.hidden = false; $('#barra').classList.add('via'); if (!calma) a.animate({ clipPath: [`circle(${r0}px at 50% ${y}px)`, `circle(${C}px at 50% ${y}px)`] }, { duration: 620, easing: 'cubic-bezier(.5,0,.1,1)' }); a.querySelector('button').focus({ preventScroll: true }); }; qA.vicino = true; qA.prima = 1; qA.chiedi(); }
+function chiudi() { const a = $('#aperto'); if (a.hidden) return; const fatto = () => { a.hidden = true; a.style.clipPath = ''; qA.avvicina(false); $('#barra').classList.remove('via'); prato.c.focus({ preventScroll: true }); prato.vai(); }; if (calma) return fatto(); a.animate({ clipPath: [`circle(${Math.hypot(W / 2, H)}px at 50% ${prato.cy}px)`, `circle(${prato.S * .46}px at 50% ${prato.cy}px)`] }, { duration: 420, easing: 'cubic-bezier(.4,0,.2,1)' }).onfinish = fatto; }
+$('#aperto button').onclick = chiudi; addEventListener('keydown', e => { if (e.key === 'Escape') chiudi(); });
+
+/* ---------- il ciclo: scorrere è il tempo ---------- */
+const qC = new Quadro($('#ciclo .palco'), (w, h) => cicloDoc(w, h, ciclo.t), { scritta: $('#ciclo .scritta'), t: () => ciclo.t }), ciclo = { t: 0, ora: 0 };
+Object.defineProperty(qC, 'piega', { get: () => Math.round(64 * misura(W, H) * Math.sin(Math.PI * ciclo.t) ** 2) });
+ciclo.scorri = p => { ciclo.ora = lim((p - .08) / .84); if (Math.abs(ciclo.ora - ciclo.t) > .0005) { vive.add(ciclo.passo); } }; ciclo.passo = () => { if (!libero) return; ciclo.t = Math.abs(ciclo.ora - ciclo.t) < .0008 ? ciclo.ora : mix(ciclo.t, ciclo.ora, .3); $('#ciclo').style.setProperty('--t', ciclo.t); if (qC.vicino) qC.subito({}, 9); return ciclo.t !== ciclo.ora; };
+
+/* ---------- i lavori scorrono di lato ---------- */
+const qO = $$('.opere canvas').map(c => { const [w, h, righe, doc, col] = OPERE[c.dataset.o], q = new Quadro(c.parentElement, doc, { dim: () => [w, h] });
+  q.documento = function () { const d = doc(); if (righe) { if (!motore.imgs.has(this.id)) { const s = el('p', {}, ...righe.map(r => el('span', { textContent: r }))); componi(s, { x: w * .06, y: h * .07, w: w * .88, h: h * .86, giu: righe.length > 1 ? 0 : .5 }); s.dataset.col = col; this.scritta = s; this.stampa(w, h); this.scritta = null; } conScritta(d, this.id, w, h); } return d; };
+  q.monta = function (t) { this.lavoro = null; c.width = t.width; c.height = t.height; c.getContext('2d').drawImage(t, 0, 0); if (scorta.length < 2) scorta.push(t); }; return q; });
+const opere = { posa() { opere.largo = $('.binario').offsetWidth - W; $('#opere').style.height = opere.largo + H + 'px'; }, scorri(p) { $('.binario').style.transform = `translateX(${-p * opere.largo}px)`; } };
 
 /* ---------- le richieste a parole ---------- */
-{
-  const c = $('#mare canvas'), esa = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), tinta = (a, b, k) => '#' + esa(a).map((v, i) => Math.round(mix(v, esa(b)[i], k)).toString(16).padStart(2, '0')).join('');
-  let v = FRASI[0][1], col = FRASI[0][2], giro = 0, carta = 0;
-  const righe = ['Sparkle', 'Size', 'Ripples'].map(n => { const g = el('i'), q = el('dd'); $('#valori').append(el('div', {}, el('dt', { textContent: n }), g, q)); return x => { g.style.setProperty('--v', x); q.textContent = Math.round(x); }; }), scrivi = () => righe.forEach((f, i) => f(v[i])); scrivi();
-  const vai = i => { bottoni.forEach((b, k) => { b.setAttribute('aria-checked', k === i); b.tabIndex = k === i ? 0 : -1; }); cancelAnimationFrame(giro); const da = v, dc = col, t0 = performance.now(), [, a, ac, p] = FRASI[i]; carta = p; const passo = t => { const k = calma ? 1 : dolce((t - t0) / 1100); v = da.map((x, j) => mix(x, a[j], k)); col = dc.map((x, j) => tinta(x, ac[j], k)); scrivi(); if (motore) dipingi(c, mareDoc(v, col, carta), .02); if (k < 1) giro = requestAnimationFrame(passo); }; giro = requestAnimationFrame(passo); };
-  const bottoni = FRASI.map(([t], i) => { const b = el('button', { type: 'button', textContent: t }); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', !i); b.tabIndex = i ? -1 : 0; b.onclick = () => vai(i); b.onkeydown = e => { const s = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (s) { e.preventDefault(); const k = (i + s + FRASI.length) % FRASI.length; vai(k); bottoni[k].focus(); } }; return b; }); $('#frasi').append(...bottoni);
-  pronti.push(() => { if (v !== FRASI[0][1]) dipingi(c, mareDoc(v, col, carta), .02); });
-}
+const rulloP = new Rullo($('#parla'), $$('#parla .scena').map((s, i) => { const t = s.querySelector('.scritta'); t.dataset.col = '#fffaf0'; return new Quadro(s, (w, h) => mareDoc(i, w, h), { scritta: t, t: () => .02 }); }), [[.5, .5], [.3, .78], [.7, .7]]);
+{ const righe = ['Sparkle', 'Size', 'Ripples'].map(n => { const g = el('i'), q = el('dd'); $('#valori').append(el('div', {}, el('dt', { textContent: n }), g, q)); return x => { g.style.setProperty('--v', x); q.textContent = x; }; }); (rulloP.cambia = i => righe.forEach((f, j) => f(FRASI[i][0][j])))(0); }
 $('#copia').onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText($('.comando code').textContent); b.textContent = 'Copied'; } catch { getSelection().selectAllChildren($('.comando code')); b.textContent = 'Press ⌘C'; } setTimeout(() => { b.textContent = 'Copy'; }, 1800); };
 
-/* ---------- il motore si accende dietro le quinte ----------
-   Lo shader è grande: dove si può lo si compila in parallelo in un contesto di prova, così la pagina non si blocca e il motore lo ritrova già pronto. Senza WebGL 2 restano le immagini. */
+/* ---------- il tuo ---------- */
+const qT = new Quadro($('#tuo'), (w, h) => materia(tuo.mat, w, h), { scritta: $('#tuo .scritta') }), qG = new Quadro($('#piede'), (w, h) => materia('Glass', w, h, 70), { scritta: $('#piede .scritta') });
+tuo.mat = 'Vinyl'; $('.scelte').append(...Object.keys(MATERIE).map(n => { const b = el('button', { type: 'button', textContent: n }); b.setAttribute('aria-pressed', n === tuo.mat); b.onclick = () => { tuo.mat = n; $$('.scelte button').forEach(x => x.setAttribute('aria-pressed', x === b)); qT.tinto = true; qT.chiedi(); }; return b; }));
+const porta = d => { try { sessionStorage.setItem('grana.arriva', JSON.stringify(d)); } catch {} }; $('#continua').onclick = () => porta({ ...materia(tuo.mat, 1920, 1200), name: 'From the website' });
+$('#salva').onclick = async e => { const b = e.currentTarget; if (!vivo || b.disabled) return; b.disabled = true; b.textContent = 'Drawing 3840 × 2400'; const w = 3840, h = 2400, c = el('canvas', { width: w, height: h }), g = c.getContext('2d'), d = materia(tuo.mat, 1920, 1200), a = Math.max(40, Math.floor(lim(9 / costo, .06, .7) * 1e6 / w)); for (let y = 0; y < h; y += a) { tessera(g, d, 0, y / 2, w, Math.min(a, h - y), 2, 0, y); await new Promise(requestAnimationFrame); } c.toBlob(f => { const u = URL.createObjectURL(f), l = el('a', { href: u, download: 'Grana.png' }); l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); b.disabled = false; b.textContent = 'Saved'; setTimeout(() => { b.textContent = 'Save this as PNG'; }, 1800); }, 'image/png'); };
+
+/* ---------- colori della pagina ---------- */
+const segna = tranne => { for (const q of tutti) if (q !== tranne && q !== qA && !rulloP.quadri.includes(q)) { q.sporco = true; if (q.vicino) { q.tinto = true; clearTimeout(segna[q.id]); segna[q.id] = setTimeout(() => q.chiedi(), tranne ? 300 : 0); } } };
+function tinta(i) { tuo.tav = i; const p = colori(), s = document.documentElement.style; p.forEach((c, j) => s.setProperty('--p' + j, c)); fin.luci.forEach((b, j) => b.style.setProperty('--c', p[j])); fin.img.src = `img/w${i}.webp`; }
+$('#mescola').onclick = () => { tinta((tuo.tav + 1) % TAVOLE.length); segna(); };
+
+/* ---------- impaginazione e scorrimento ---------- */
+const nascosta = [0, 0], barra = (i, si) => { nascosta[i] = si; $('#barra').classList.toggle('via', nascosta.some(Boolean)); };
+const atti = [['#materie', p => rulloM.scorri(p), v => { rulloM.vicini(v); const era = lente.vista; lente.vista = v && rulloM.i <= 0; if (!lente.vista) lente.c.style.opacity = 0; if (lente.vista && !era && vivo) vive.add(lente.passo); }], ['#finestra', p => fin.scorri(p), v => qF.avvicina(v)], ['#campo', null, v => { if (v && !chiesto) { chiesto = true; fetch('img/campo.webp').then(r => r.blob()).then(createImageBitmap).then(b => { atlante = b; prato.disegna(); prato.vai(); }); } }, v => { const era = prato.vista; prato.vista = v; if (v && !era) prato.vai(); }], ['#ciclo', p => ciclo.scorri(p), v => qC.avvicina(v)], ['#opere', p => opere.scorri(p), v => qO.forEach(q => q.avvicina(v))], ['#parla', p => rulloP.scorri(p), v => rulloP.vicini(v)], ['#tuo', null, v => qT.avvicina(v), v => barra(0, v > .5)], ['#open', null, null, v => barra(1, v > .55)], ['#piede', null, v => qG.avvicina(v)]].map(([s, muovi, vicino, vista]) => ({ n: $(s), muovi, vicino, vista }));
+function posa() {
+  palco(); const l = lato(), stretto = W < 820; opere.posa(); const giu = stretto ? 260 : W <= 1180 ? 250 : 118; // in basso stanno cartellino e barra
+  rulloM.quadri.slice(1).forEach(q => { const n = W / H < .8 ? 4 : 1, t = q.scritta; while (t.children.length > n) t.lastChild.remove(); while (t.children.length < n) { const c = t.firstChild.cloneNode(true); c.setAttribute('aria-hidden', true); t.append(c); } });
+  rulloM.quadri.forEach((q, i) => componi(q.scritta, i ? { x: /Vinyl|Chrome/.test(q.box.dataset.mat) ? W * .06 : l, y: 70, h: H - 70 - (stretto ? 260 : 130), giu: .5 } : { y: 84, h: H - 84 - (stretto ? 110 : 104), giu: stretto ? .8 : .5 }));
+  fin.posa(); prato.posa(); componi(qC.scritta, { y: 40, h: H - 40 - giu, giu: .5 }); rulloP.quadri.forEach(q => componi(q.scritta, { y: H * .26, h: H * .74 - (stretto ? 290 : W <= 1180 ? 250 : 190), giu: .5 }));
+  const t = $('#tuo'), po = $('.porta'); componi(qT.scritta, { x: W * .06, y: 20, h: Math.max(140, t.clientHeight - po.offsetHeight - l - 50), giu: .5 }); const pi = $('#piede .scritta'), hp = componi(pi, { y: 24, h: H * .7, giu: 0 }); pi.style.height = hp + 24 + 'px'; componi($('#open .scritta'), { x: 0, y: 0, w: W - 2 * l, h: H * .5, giu: 0 }); $('#open .scritta').style.height = [...$('#open .scritta').children].reduce((a, s) => Math.max(a, +s.dataset.y + s.dataset.z * .8), 0) + 'px';
+  for (const a of atti) { const r = a.n.getBoundingClientRect(); a.y = r.top + scrollY; a.h = r.height; } for (const q of tutti) { motore?.dropImage(q.id); q.sporco = true; if (q.vicino) q.chiedi(); } sporcoScorri = true; gira();
+}
+function scorri() { const y = scrollY; for (const a of atti) { const d = Math.max(a.y - y - H, y - a.y - a.h), dentro = d < 0; a.vista?.(dentro ? (Math.min(y + H, a.y + a.h) - Math.max(y, a.y)) / H : 0); if (a.muovi && d < H) a.muovi(lim((y - a.y) / Math.max(1, a.h - H))); a.vicino?.(d < H * .9); } }
+addEventListener('scroll', () => { sporcoScorri = true; gira(); }, { passive: true }); document.addEventListener('visibilitychange', gira);
+{ let w = innerWidth, h = innerHeight, g; addEventListener('resize', () => { clearTimeout(g); g = setTimeout(() => { if (innerWidth === w && Math.abs(innerHeight - h) < 140) return; w = innerWidth; h = innerHeight; posa(); }, 160); }); }
+
+/* ---------- avvio: lo shader è grande, dove si può si compila in parallelo; senza WebGL 2 restano scritte e gradienti CSS ---------- */
 const compila = () => new Promise(fatto => {
   const g = el('canvas', { width: 1, height: 1 }).getContext('webgl2'), x = g?.getExtension('KHR_parallel_shader_compile'); if (!x) return fatto(); const p = g.createProgram();
   for (const [t, s] of [[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, FRAG]]) { const n = g.createShader(t); g.shaderSource(n, s); g.compileShader(n); g.attachShader(p, n); } g.bindAttribLocation(p, 0, 'aPos'); g.linkProgram(p);
   const guarda = () => { if (!g.isContextLost() && !g.getProgramParameter(p, x.COMPLETION_STATUS_KHR)) return setTimeout(guarda, 60); fatto(() => g.getExtension('WEBGL_lose_context')?.loseContext()); }; guarda();
 });
-addEventListener('load', () => setTimeout(async () => { try { const chiudi = await compila(); motore = new Engine(document.createElement('canvas')); chiudi?.(); } catch { return document.body.classList.add('fermo'); } pronti.forEach(f => f()); }, 100));
+tinta(0); document.fonts.load('600 100px ArchivoLargo').then(posa, posa);
+addEventListener('load', () => setTimeout(async () => {
+  try { await document.fonts.load('600 100px ArchivoLargo'); const chiudi = await compila(); motore = new Engine(document.createElement('canvas')); chiudi?.(); } catch { document.body.classList.add('fermo'); return; }
+  motore.canvas.width = Math.min(3840, Math.ceil(W * 2)); motore.canvas.height = 700; motore.onrestore = () => tutti.forEach(q => { q.sporco = true; q.vicino && q.chiedi(); });
+  { const d = materia('Vinyl', 512, 512), b = new Uint8Array(4), prova = () => { motore.draw(d, 512, 512, { x: 0, y: 0, scale: 1 }); motore.gl.readPixels(0, 0, 1, 1, 6408, 5121, b); }; prova(); const t = performance.now(); prova(); prova(); costo = (performance.now() - t) / 2 / .262; if (costo > 300) { document.body.classList.add('fermo'); window.grana = { costo }; return; } base = costo = Math.max(4, costo); }
+  vivo = true; const q = rulloM.quadri[0]; for (const x of tutti) if (x.vicino) x.chiedi(); if (scrollY < H * .3) { const m = q.monta; q.monta = function (c) { q.monta = m; m.call(q, c); lente.vista = true; vive.add(lente.passo); piega(); }; } else if (lente.vista) vive.add(lente.passo); if (prato.vista) prato.vai(); gira(); window.grana = { get costo() { return costo; }, tutti, coda };
+}, 60));
