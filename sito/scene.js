@@ -8,15 +8,15 @@ const LUCI = [[.12, .1, .5, .5, 0], [.9, .95, .5, .3, -20], [.62, .62, .4, .4, 0
 const tuo = { tav: 0, luci: LUCI.map(l => [l[0], l[1]]), mat: 'Grain' }; // il gradiente di chi visita: lo cambiano le luci, la tavolozza e il materiale
 const colori = () => TAVOLE[tuo.tav], scala = p => [p[0], p[4], p[3], p[2], p[1]].map((c, i) => S0([0, .3, .56, .8, 1][i], c));
 
-/* materiali: effetti e il comando che si prova scorrendo il puntatore. k tiene le misure in proporzione allo schermo */
+/* materiali: effetti e il comando che si muove da solo mentre si scorre, da un estremo all'altro. k tiene le misure in proporzione allo schermo */
 const MATERIE = {
   Grain: { fx: k => ({ grain: { amt: 50, size: 2 } }) },
-  Halftone: { fx: (k, v = 16) => ({ grain: { on: false }, half: { on: true, kind: 'punti', cell: v * k, ang: 30 } }), nome: 'Dot size', da: 7, a: 46, v: 16, u: 'px' },
-  Paper: { fx: (k, v = 225) => ({ grain: { amt: 20 }, paper: { on: true, kind: 'stropicciata', amt: 72, scale: 170 * k, light: v } }), nome: 'Light', da: 0, a: 360, v: 225, u: '°' },
-  Chrome: { fx: (k, v = 50) => ({ grain: { amt: 8 }, mat: { on: true, kind: 'cromo', size: 640 * k, rel: v * k, gloss: 90, col: 88 } }), nome: 'Relief', da: 6, a: 90, v: 50, u: '%' },
-  Glass: { fx: (k, v = 120) => ({ grain: { amt: 26, size: 1.6 }, glass: { on: true, size: v * k, refr: 62, hi: 30, fringe: 24 } }), nome: 'Width', da: 24, a: 260, v: 120, u: 'px' },
-  Vinyl: { fx: (k, v = 760) => ({ grain: { amt: 8 }, mat: { on: true, kind: 'vinile', size: v * k, rel: 46 * k, gloss: 86, col: 100 } }), nome: 'Folds', da: 320, a: 1300, v: 760, u: 'px' },
-  ASCII: { fx: (k, v = 18) => ({ grain: { on: false }, glyph: { on: true, kind: 'ascii', cell: v * k, contrast: 120, fill: 0, bg: '#17120f' } }), nome: 'Cell', da: 9, a: 48, v: 18, u: 'px' },
+  Halftone: { fx: (k, v = 16) => ({ grain: { on: false }, half: { on: true, kind: 'punti', cell: v * k, ang: 30 } }), nome: 'Dot size', da: 7, a: 34, v: 16, u: 'px' },
+  Paper: { fx: (k, v = 225) => ({ grain: { amt: 20 }, paper: { on: true, kind: 'stropicciata', amt: 72, scale: 170 * k, light: v } }), nome: 'Light', da: 100, a: 330, v: 225, u: '°', sfuma: true },
+  Chrome: { fx: (k, v = 50) => ({ grain: { amt: 8 }, mat: { on: true, kind: 'cromo', size: 640 * k, rel: v * k, gloss: 90, col: 88 } }), nome: 'Relief', da: 6, a: 50, v: 50, u: '%', sfuma: true },
+  Glass: { fx: (k, v = 120) => ({ grain: { amt: 26, size: 1.6 }, glass: { on: true, size: v * k, refr: 62, hi: 30, fringe: 24 } }), nome: 'Width', da: 24, a: 170, v: 120, u: 'px' },
+  Vinyl: { fx: (k, v = 760) => ({ grain: { amt: 8 }, mat: { on: true, kind: 'vinile', size: v * k, rel: 46 * k, gloss: 86, col: 100 } }), nome: 'Folds', da: 1300, a: 460, v: 760, u: 'px', sfuma: true },
+  ASCII: { fx: (k, v = 18) => ({ grain: { on: false }, glyph: { on: true, kind: 'ascii', cell: v * k, contrast: 120, fill: 0, bg: '#17120f' } }), nome: 'Cell', da: 30, a: 9, v: 18, u: 'px' },
 };
 const conScritta = (d, id, w, h, m) => { if (id) Object.assign(d.img, { id, name: id, w, h, amt: 0, mix: 'sopra' }, m); return d; };
 const tuoDoc = (w, h, fx, o = {}) => { const p = colori(); return normalize(deep(DOC0, { w, h, seed: 7, bg: p[3], bgAmt: 20, points: LUCI.map((l, i) => P0(tuo.luci[i][0], tuo.luci[i][1], p[i], l[2], l[3], l[4])), fx, ...o })); };
