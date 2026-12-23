@@ -7,7 +7,9 @@
 **Gradients you can bend.**<br>
 A Mac editor for gradients with grain, paper, metal, plastic and glass.
 
-macOS 15 or later · Apple silicon · works offline · 8 languages
+[Download for Mac](https://github.com/xmatteoz-neuro/grana/releases/latest/download/Grana.dmg) · [Website](https://xmatteoz-neuro.github.io/grana/) · [Try it in the browser](https://xmatteoz-neuro.github.io/grana/app/)
+
+Free · macOS 15 or later · Apple silicon · works offline · 8 languages
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/app-scura.jpg">
@@ -81,6 +83,17 @@ English, Italian, German, French, Spanish, Korean, Japanese and Simplified Chine
 
 ## Install
 
+Download [Grana.dmg](https://github.com/xmatteoz-neuro/grana/releases/latest/download/Grana.dmg). The first time, your Mac will stop you: Apple checks apps outside its store only for paid developer accounts, and Grana doesn't have one.
+
+1. Drag Grana onto Applications.
+2. Open it. macOS says it can't verify the app. Click **Done**, not Move to Trash.
+3. Go to **System Settings, Privacy & Security**, scroll down to Security and click **Open Anyway**. The button stays there for about an hour.
+4. Enter your password. From then on Grana opens like any other app.
+
+[Apple explains the risks](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac) of doing this. If you'd rather not, use Grana [in the browser](https://xmatteoz-neuro.github.io/grana/app/) or build it yourself.
+
+### Build it yourself
+
 You need Xcode and Node 22 (`.nvmrc`). There are no dependencies to download.
 
 ```bash
@@ -88,7 +101,7 @@ You need Xcode and Node 22 (`.nvmrc`). There are no dependencies to download.
 ./scripts/build.sh --installa   # and copies it to /Applications
 ```
 
-The version is in `VERSION`. The app is signed with this Mac's Apple Development certificate, which is fine for using it here. Giving it to others without warnings needs a paid Apple Developer account.
+It signs with your Apple Development certificate if you have one, otherwise locally. The version is in `VERSION`.
 
 ## Your data
 
@@ -108,7 +121,8 @@ The code, its comments and the saved data are in Italian.
 | `web/` | Grana itself: engine, presets, interface. It also opens in a browser |
 | `mac/` | The window, the menus, the library on disk and the MCP helper, in Swift |
 | `icon/` | The layered icon, to open with Icon Composer |
-| `scripts/` | Build and checks |
+| `sito/` | The website. Its discs are drawn by the same engine |
+| `scripts/` | Build, checks, disk image and website |
 | `docs/` | The images on this page |
 
 Inside `web/`:
@@ -139,8 +153,19 @@ open -n --env GRANA_WEB="$PWD/web" --env GRANA_DATI=Grana-prova build/Grana.app
 
 Add `--args -AppleLanguages "(de)"` to try a language without touching your settings.
 
+### Releasing
+
+```bash
+./scripts/dmg.sh    # makes build/Grana.dmg and its checksum, to attach to a release
+./scripts/sito.sh   # makes build/sito, the website with the editor in app/
+```
+
+GitHub publishes the website on every push to `main` that touches it.
+
 </details>
 
----
+## License
+
+[PolyForm Shield 1.0.0](LICENSE.md). Use Grana for anything, paid work included, and what you make is yours. You can read, change and share the code. You can't use it to make a product that competes with Grana.
 
 The typeface is [Archivo](https://github.com/Omnibus-Type/Archivo), by Omnibus-Type, under the OFL license.

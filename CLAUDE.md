@@ -10,3 +10,5 @@ Leggi `README.md` per struttura e regole. In più:
 - WebKit non è Chromium: niente WebP da `toBlob`, H.264 solo con `latencyMode: 'realtime'` (vedi `video.js`).
 - `web/` deve continuare a funzionare anche in un browser, senza `GranaNative`.
 - `marketing/` è dell'utente e resta solo sul suo Mac: è fuori dal repo, non aggiungerla mai. Da lì escono anche le immagini di `docs/` (`./marketing/fai.sh pagina`).
+- Il sito è in `sito/`, solo in inglese, e usa il motore di `web/`: `./scripts/sito.sh` lo mette in `build/sito`. Se cambiano le scene di `sito/scene.js` si rifanno le immagini ferme con `node marketing/sito.mjs`.
+- La licenza è PolyForm Shield: nei testi si dice "free", mai "open source".

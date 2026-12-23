@@ -1,0 +1,29 @@
+# Pubblica il sito su GitHub Pages: la pagina di sito/ e l'editor di web/ in /app
+name: Sito
+on:
+  push:
+    branches: [main]
+    paths: ['sito/**', 'web/**', 'docs/**', 'scripts/sito.sh', '.github/workflows/sito.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  pubblica:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pagine.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/sito.sh
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/sito
+      - id: pagine
+        uses: actions/deploy-pages@v4
