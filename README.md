@@ -7,7 +7,7 @@
 **Gradients you can bend.**<br>
 A Mac editor for gradients with grain, paper, metal, plastic and glass.
 
-[Download for Mac](https://github.com/xmatteoz-neuro/grana/releases/latest/download/Grana.dmg) · [Website](https://xmatteoz-neuro.github.io/grana/) · [Try it in the browser](https://xmatteoz-neuro.github.io/grana/app/)
+[Download for Mac](https://github.com/xmatteoz-neuro/grana/releases/latest/download/Grana.dmg) · [Website](https://xmatteoz-neuro.github.io/grana/)
 
 Free · macOS 15 or later · Apple silicon · works offline · 8 languages
 
@@ -90,7 +90,7 @@ Download [Grana.dmg](https://github.com/xmatteoz-neuro/grana/releases/latest/dow
 3. Go to **System Settings, Privacy & Security**, scroll down to Security and click **Open Anyway**. The button stays there for about an hour.
 4. Enter your password. From then on Grana opens like any other app.
 
-[Apple explains the risks](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac) of doing this. If you'd rather not, use Grana [in the browser](https://xmatteoz-neuro.github.io/grana/app/) or build it yourself.
+[Apple explains the risks](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac) of doing this. If you'd rather not, build it yourself.
 
 ### Build it yourself
 
@@ -107,8 +107,6 @@ It signs with your Apple Development certificate if you have one, otherwise loca
 
 It stays on your Mac, in `~/Library/Application Support/Grana`: `archivio.json`, `immagini/`, `preferenze.json` and, in `copie/`, one copy of the library for each of the last 14 days of use.
 
-To bring over the library from the claude.ai version, use “Scarica una copia” in its Archivio (that version is only in Italian), then “Import a file” in the app's Library.
-
 <details>
 <summary><b>For whoever works on it</b></summary>
 
@@ -118,7 +116,7 @@ The code, its comments and the saved data are in Italian.
 
 | Folder | What it holds |
 | --- | --- |
-| `web/` | Grana itself: engine, presets, interface. It also opens in a browser |
+| `web/` | Grana itself: engine, presets, interface |
 | `mac/` | The window, the menus, the library on disk and the MCP helper, in Swift |
 | `icon/` | The layered icon, to open with Icon Composer |
 | `sito/` | The website. The whole page is drawn by the same engine |
@@ -131,7 +129,7 @@ Inside `web/`:
 - `presets.js`: document fields (`DOC0`, `FX0`), limits (`LIM`, `ENUM`), presets (`GALLERY`)
 - `app.js`: interface; `lib.js`: library; `export.js` and `video.js`: writing files
 - `lingua.js` and `lang/`: languages
-- `native.js`: bridge to the app; does nothing in a browser
+- `native.js`: bridge to the app
 - `agent.js` and `tools.json`: what agents can do
 
 ### Adding things
@@ -157,7 +155,7 @@ Add `--args -AppleLanguages "(de)"` to try a language without touching your sett
 
 ```bash
 ./scripts/dmg.sh    # makes build/Grana.dmg and its checksum, to attach to a release
-./scripts/sito.sh   # makes build/sito, the website with the editor in app/
+./scripts/sito.sh   # makes build/sito, the website
 ```
 
 GitHub publishes the website on every push to `main` that touches it.

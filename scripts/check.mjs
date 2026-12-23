@@ -11,4 +11,6 @@ same('esporta_immagine.formato', Object.keys(FORMATS), tools.esporta_immagine.in
 const agent = read('agent.js'); for (const t in tools) if (!new RegExp(`async ${t}\\(`).test(agent)) bad.push(`agent.js non ha ${t}`);
 for (const n of new Set(names.filter((n, i) => names.indexOf(n) !== i))) bad.push(`due modelli si chiamano “${n}”: i preferiti usano il nome`);
 bad.push(...controlla()); // ogni testo ha la sua traduzione
+// il sito riusa lo shader del motore con qualche sostituzione (sito/vivo.js): se il motore cambia si vede qui
+try { const v = vm.createContext({ console, matchMedia: () => ({}) }), sito = f => readFileSync(new URL('../sito/' + f, import.meta.url), 'utf8'); vm.runInContext([read('engine.js'), read('presets.js'), sito('scene.js'), sito('vivo.js'), "forma(valori(conScritta(cicloDoc(400, 800, .5), 'x', 400, 800), 400, 800, { x: 0, y: 0, scale: 1, t: .5, frame: 0 }, { w: 400 })); GRANA(); RETE()"].join('\n'), v); } catch (e) { bad.push('sito/vivo.js: ' + e.message); }
 if (bad.length) { console.error(bad.join('\n')); process.exit(1); } console.log(`Tutto a posto: ${names.length} modelli, ${ENUM.type.length} tipi, ${Object.keys(FX0).length} effetti, ${Object.keys(tools).length} strumenti MCP, 8 lingue`);

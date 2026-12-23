@@ -1,6 +1,6 @@
 /* Il sito di Grana: la pagina è un gradiente a tutto schermo. Le scritte stanno nel DOM, il motore le ridisegna sopra, deformate; finché non è pronto si leggono sul gradiente CSS. */
 /* nei canvas Safari ignora la larghezza del carattere: qui è fissata nella famiglia */
-@font-face{font-family:ArchivoLargo;font-weight:400 600;font-stretch:125%;font-display:swap;src:url(app/fonts/archivo.woff2) format('woff2')}
+@font-face{font-family:ArchivoLargo;font-weight:400 600;font-stretch:125%;font-display:swap;src:url(motore/fonts/archivo.woff2) format('woff2')}
 :root{--avorio:#f4efe6;--notte:#17120f;--testo:#1c1512;--crema:#fff3df;--p0:#3a0a12;--p1:#ffd9a0;--p2:#ff8a3c;--p3:#f04a14;--p4:#8a1410;--lato:clamp(16px,1.7vw,28px);--curva:cubic-bezier(.2,.7,.2,1);
   --grad:radial-gradient(60% 70% at 12% 10%,var(--p0),transparent),radial-gradient(55% 60% at 80% 12%,var(--p4),transparent),radial-gradient(60% 50% at 92% 98%,var(--p1),transparent),radial-gradient(50% 55% at 62% 62%,var(--p2),transparent),var(--p3)}
 *{box-sizing:border-box;margin:0;padding:0}html{-webkit-text-size-adjust:100%}
@@ -43,7 +43,7 @@ h1,h2,.scritta{font-weight:600;font-stretch:125%;letter-spacing:-.05em;line-heig
 .campo{position:relative;height:100svh;min-height:620px;background:var(--avorio);overflow:hidden}.campo .scritta{color:var(--testo);font-size:9vw;padding-top:24px}.js .campo .scritta{padding:0}
 #prato{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:pan-y}#prato:active{cursor:grabbing}#prato:focus-visible{outline-offset:-6px}
 #fuoco{position:absolute;left:0;top:0;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .25s}
-.nome{position:absolute;z-index:2;left:50%;top:0;display:flex;padding:4px;border-radius:26px;background:var(--notte);color:var(--avorio);font-size:17px;font-weight:550;letter-spacing:-.015em;white-space:nowrap}.nome>*{height:44px;display:flex;align-items:center;padding:0 16px;border:0;border-radius:22px;background:none;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;text-decoration:none}.nome a{background:rgb(255 255 255/.13)}.nome>:hover{background:rgb(255 255 255/.22)}
+.nome{position:absolute;z-index:2;left:50%;top:0;display:flex;padding:4px;border-radius:26px;background:var(--notte);color:var(--avorio);font-size:17px;font-weight:550;letter-spacing:-.015em;white-space:nowrap}.nome>*{height:44px;display:flex;align-items:center;padding:0 16px;border:0;border-radius:22px;background:none;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;text-decoration:none}.nome>:hover{background:rgb(255 255 255/.22)}
 .aperto{position:absolute;inset:0;z-index:4;background:var(--notte)}.aperto[hidden]{display:none}.aperto .b{position:absolute;left:var(--lato);top:20px;background:var(--avorio);border-color:var(--avorio);color:var(--testo)}.aperto .b:hover{background:#fff}
 
 .tempo{height:4px;margin:14px 0 4px;border-radius:2px;background:rgb(28 21 18/.18);overflow:hidden}.tempo i{display:block;height:100%;background:var(--testo);transform:scaleX(0);transform-origin:0 0}

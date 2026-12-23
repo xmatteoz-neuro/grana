@@ -1,4 +1,4 @@
-# Pubblica il sito su GitHub Pages: la pagina di sito/ e l'editor di web/ in /app
+# Pubblica il sito su GitHub Pages: la pagina di sito/ con il motore grafico di web/
 name: Sito
 on:
   push:
