@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.xmatteoz.grana</string>
+<key>CFBundleName</key><string>Grana</string>
+<key>CFBundleDisplayName</key><string>Grana</string>
+<key>CFBundleExecutable</key><string>Grana</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>__VERSION__</string>
+<key>CFBundleVersion</key><string>__BUILD__</string>
+<key>CFBundleDevelopmentRegion</key><string>it</string>
+<key>CFBundleLocalizations</key><array><string>it</string></array>
+<key>CFBundleIconFile</key><string>Grana</string>
+<key>CFBundleIconName</key><string>Grana</string>
+<key>LSMinimumSystemVersion</key><string>15.0</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.graphics-design</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+<key>NSHumanReadableCopyright</key><string></string>
+<key>UTExportedTypeDeclarations</key><array><dict>
+<key>UTTypeIdentifier</key><string>com.xmatteoz.grana.progetto</string>
+<key>UTTypeDescription</key><string>Progetto di Grana</string>
+<key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array>
+<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>grana</string></array></dict>
+</dict></array>
+<key>CFBundleDocumentTypes</key><array><dict>
+<key>CFBundleTypeName</key><string>Progetto di Grana</string>
+<key>CFBundleTypeRole</key><string>Editor</string>
+<key>LSHandlerRank</key><string>Owner</string>
+<key>LSItemContentTypes</key><array><string>com.xmatteoz.grana.progetto</string></array>
+</dict></array>
+</dict></plist>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Gradienti con grana</title>
+<meta name="claude:search" content="Editor professionale di grainy gradients in italiano. Si creano sfondi con punti di colore trascinabili sull'immagine, mesh gradient, gradienti lineari, radiali, conici, seta, nastri, liquidi, aloni e fasci di luce, nuvole, aurore, acquerelli, forme luminose, tubi 3D, acqua, paesaggi, carta marmorizzata, cellule, nebulose, rilievi, reticoli e nautili, anche sopra una propria immagine di sfondo, e si sovrappongono grana, carta, metalli come cromo, oro e stagnola, plastiche come vinile, pellicola, pluriball e olografico, lenti di vetro liquido, vetro cannettato, pixel, caratteri ASCII, retini, collage di carte colorate, quadretti, bicromie e polvere. I lavori si salvano in un archivio con preferiti, raccolte, cronologia, versioni e cestino. Oltre duecento modelli divisi per stile. I gradienti si animano in cicli perfetti. Esporta PNG, JPG, WebP, TIFF a 16 bit, PDF, video MP4 e WebM e GIF animate. Interfaccia a grigi neutri con tela al centro e pannello laterale. Simile a un mesh gradient generator.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <strong class="brand">Grana</strong>
+    <label class="name" title="Cambia il nome del gradiente"><input id="docname" class="docname" aria-label="Nome del gradiente" placeholder="Senza nome" maxlength="60" spellcheck="false"><svg viewBox="0 0 18 18"><path d="M3.500 14.500l.7-3 7.600-7.600 2.300 2.300-7.600 7.600zM10.200 5.500l2.300 2.300"/></svg></label>
+    <span id="state" class="state" role="status"></span>
+    <span class="spring"></span>
+    <button id="arch-btn" class="out with" title="Gradienti salvati, preferiti e cronologia (A)" aria-expanded="false"><svg viewBox="0 0 18 18"><path d="M2.500 4h13v3h-13zM3.500 7v7.500h11V7M7 10h4"/></svg><span>Archivio</span></button>
+    <div class="split">
+      <button id="save" title="Salva nell’archivio (⌘S)">Salva</button><button id="saveopt" class="ic" aria-label="Altri modi di salvare" aria-haspopup="true"><svg viewBox="0 0 18 18"><path d="m5.500 7.500 3.500 3.500 3.500-3.500"/></svg></button>
+    </div>
+    <div class="split">
+      <button id="vary" title="Genera una variante (R)">Variante</button><button id="varyopt" class="ic" aria-label="Cosa cambia nella variante" aria-haspopup="true"><svg viewBox="0 0 18 18"><path d="m5.5 7.5 3.5 3.5 3.5-3.5"/></svg></button>
+    </div>
+    <button id="size" class="out" aria-haspopup="true" title="Formato dell'immagine"></button>
+    <claude-share></claude-share>
+  </header>
+
+  <main id="stage" tabindex="-1" aria-label="Area di lavoro">
+    <canvas id="gl"></canvas>
+    <svg id="lines" aria-hidden="true"></svg>
+    <div id="handles"></div>
+    <div id="fatal" hidden></div>
+    <div id="dropmsg" hidden><div></div><div>Prendi solo i colori</div></div>
+    <div id="dock">
+      <div class="group sep">
+        <button id="undo" class="ic" title="Annulla (⌘Z)" aria-label="Annulla"><svg viewBox="0 0 18 18"><path d="M6.5 4 3 7.5 6.5 11M3 7.5h7.5a4 4 0 0 1 0 8H8"/></svg></button>
+        <button id="redo" class="ic" title="Ripeti (⇧⌘Z)" aria-label="Ripeti"><svg viewBox="0 0 18 18"><path d="M11.5 4 15 7.5 11.5 11M15 7.5H7.5a4 4 0 0 0 0 8H10"/></svg></button>
+      </div>
+      <button id="play" class="ic" title="Riproduci l’animazione (P)" aria-label="Riproduci"><svg viewBox="0 0 18 18"><path d="M6 4.200v9.600l7.500-4.800z"/></svg></button>
+      <div class="group">
+        <button id="zout" class="ic" aria-label="Riduci"><svg viewBox="0 0 18 18"><path d="M4 9h10"/></svg></button>
+        <button id="zval" class="num" title="Alterna adatta e 100%"></button>
+        <button id="zin" class="ic" aria-label="Ingrandisci"><svg viewBox="0 0 18 18"><path d="M4 9h10M9 4v10"/></svg></button>
+      </div>
+      <button id="hands" class="tgl" aria-pressed="true" title="Mostra o nascondi le maniglie (H)">Maniglie</button>
+      <button id="cmp" class="tgl" title="Tieni premuto per vedere il gradiente senza texture (T)">Senza texture</button>
+      <div id="surround" class="group" role="radiogroup" aria-label="Tono attorno all'immagine"></div>
+    </div>
+  </main>
+
+  <aside id="panel">
+    <div id="tabs" role="tablist">
+      <button role="tab" data-t="modelli">Modelli</button><button role="tab" data-t="gradiente">Gradiente</button><button role="tab" data-t="texture">Texture</button><button role="tab" data-t="movimento">Movimento</button><button role="tab" data-t="esporta">Esporta</button>
+    </div>
+    <div id="pane" role="tabpanel"></div>
+  </aside>
+
+  <section id="arch" aria-label="Archivio" hidden></section>
+</div>
+<div id="pop" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<input id="fimg" type="file" accept="image/*" hidden>
+<input id="fbg" type="file" accept="image/*" hidden>
+<input id="fjson" type="file" accept=".json,.grana,application/json" hidden>
+<script src="engine.js"></script>
+<script src="presets.js"></script>
+<script src="export.js"></script>
+<script src="video.js"></script>
+<script src="native.js"></script>
+<script src="lib.js"></script>
+<script src="app.js"></script>
+<script src="agent.js"></script>
+</body>
+</html>

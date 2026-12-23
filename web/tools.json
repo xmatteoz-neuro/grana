@@ -1,0 +1,634 @@
+{
+ "instructions": "Grana è l’app dell’utente per creare gradienti con grana, texture e materiali. Il gradiente aperto è quello che l’utente vede nella finestra: ogni modifica compare lì. Di solito: cerca_modelli e guarda i provini, crea dal modello più vicino con i colori richiesti, guarda l’anteprima e correggi con modifica, poi salva o esporta. Se vuoi regolare un effetto leggi prima parametri. Rispondi con il percorso dei file esportati.",
+ "tools": [
+  {
+   "name": "cerca_modelli",
+   "title": "Cerca modelli",
+   "description": "Cerca tra gli oltre duecento modelli di Grana per parole (nome, stile, tipo, effetto), categoria o colore più vicino. Restituisce anche un foglio di provini con i nomi: guardalo per scegliere. È il punto di partenza migliore per creare.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "testo": {
+      "type": "string",
+      "description": "Parole, in italiano: devono comparire tutte. Es. “vetro”, “carta blu”"
+     },
+     "categoria": {
+      "type": "string",
+      "description": "Categoria esatta",
+      "enum": [
+       "Mesh",
+       "Luce",
+       "Fluidi",
+       "Geometrie",
+       "Scene",
+       "Vetro",
+       "Pixel",
+       "Stampa",
+       "Collage",
+       "Natura",
+       "Carta",
+       "Metallo",
+       "Plastica",
+       "Vetro liquido"
+      ]
+     },
+     "colore": {
+      "type": "string",
+      "description": "HEX: ordina i modelli dal più vicino"
+     },
+     "animati": {
+      "type": "boolean",
+      "description": "Solo quelli animati"
+     },
+     "preferiti": {
+      "type": "boolean",
+      "description": "Solo i preferiti dell’utente"
+     },
+     "limite": {
+      "type": "integer",
+      "description": "Quanti, fino a 24 (12 se manca)",
+      "minimum": 1,
+      "maximum": 24
+     },
+     "provini": {
+      "type": "boolean",
+      "description": "Immagine con le miniature (sì se manca)"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Cerca modelli",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "stato",
+   "title": "Gradiente aperto",
+   "description": "Mostra il gradiente aperto adesso in Grana, con colori, punti, texture attive, animazione e anteprima.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Gradiente aperto",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "parametri",
+   "title": "Parametri e limiti",
+   "description": "Senza argomenti elenca tipi di gradiente ed effetti. Con “tipo”, “effetto” o “movimento” dà tutti i campi modificabili, con limiti e valore attuale. Da usare prima di “modifiche”.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "tipo": {
+      "type": "string",
+      "description": "Tipo di gradiente",
+      "enum": [
+       "punti",
+       "rete",
+       "lineare",
+       "radiale",
+       "conico",
+       "velo",
+       "alone",
+       "seta",
+       "nastri",
+       "sfera",
+       "liquido",
+       "filamenti",
+       "isole",
+       "barre",
+       "nuvole",
+       "aurora",
+       "acquerello",
+       "forme",
+       "tubi",
+       "acqua",
+       "paesaggio",
+       "marmo",
+       "cellule",
+       "cosmo",
+       "rilievo",
+       "campo",
+       "conchiglia"
+      ]
+     },
+     "effetto": {
+      "type": "string",
+      "description": "Codice dell’effetto, es. grain, paper, glass, mat, liquid, pixel, half"
+     },
+     "movimento": {
+      "type": "boolean",
+      "description": "Campi dell’animazione"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Parametri e limiti",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "crea",
+   "title": "Crea un gradiente",
+   "description": "Apre un gradiente nuovo in Grana, da un modello o da zero, e lo personalizza. Il lavoro che era aperto resta nella cronologia. Restituisce l’anteprima: guardala e correggi con “modifica”.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "modello": {
+      "type": "string",
+      "description": "Nome esatto di un modello trovato con cerca_modelli"
+     },
+     "nome": {
+      "type": "string",
+      "description": "Nome del gradiente"
+     },
+     "tipo": {
+      "type": "string",
+      "description": "Forma del gradiente; cambiandola la palette resta",
+      "enum": [
+       "punti",
+       "rete",
+       "lineare",
+       "radiale",
+       "conico",
+       "velo",
+       "alone",
+       "seta",
+       "nastri",
+       "sfera",
+       "liquido",
+       "filamenti",
+       "isole",
+       "barre",
+       "nuvole",
+       "aurora",
+       "acquerello",
+       "forme",
+       "tubi",
+       "acqua",
+       "paesaggio",
+       "marmo",
+       "cellule",
+       "cosmo",
+       "rilievo",
+       "campo",
+       "conchiglia"
+      ]
+     },
+     "colori": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "minItems": 2,
+      "maxItems": 12,
+      "description": "Palette HEX, dal colore di fondo in poi, es. [\"#101820\",\"#e4572e\",\"#f3e9dc\"]"
+     },
+     "larghezza": {
+      "type": "integer",
+      "description": "Larghezza del foglio in px",
+      "minimum": 16,
+      "maximum": 12000
+     },
+     "altezza": {
+      "type": "integer",
+      "description": "Altezza del foglio in px",
+      "minimum": 16,
+      "maximum": 12000
+     },
+     "modifiche": {
+      "type": "object",
+      "description": "Campi da cambiare, percorso → valore, es. {\"warp\":40,\"fx.grain.amt\":55,\"fx.paper.on\":true,\"anim.on\":true}. Nomi e limiti si leggono con “parametri”. Se un campo è sbagliato non cambia niente e l’errore dice perché.",
+      "additionalProperties": true
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Crea un gradiente",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "modifica",
+   "title": "Modifica il gradiente",
+   "description": "Cambia il gradiente aperto: colori, tipo, formato, qualsiasi parametro. Si annulla con “annulla”. Restituisce l’anteprima.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "nome": {
+      "type": "string",
+      "description": "Nome del gradiente"
+     },
+     "tipo": {
+      "type": "string",
+      "description": "Forma del gradiente; cambiandola la palette resta",
+      "enum": [
+       "punti",
+       "rete",
+       "lineare",
+       "radiale",
+       "conico",
+       "velo",
+       "alone",
+       "seta",
+       "nastri",
+       "sfera",
+       "liquido",
+       "filamenti",
+       "isole",
+       "barre",
+       "nuvole",
+       "aurora",
+       "acquerello",
+       "forme",
+       "tubi",
+       "acqua",
+       "paesaggio",
+       "marmo",
+       "cellule",
+       "cosmo",
+       "rilievo",
+       "campo",
+       "conchiglia"
+      ]
+     },
+     "colori": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "minItems": 2,
+      "maxItems": 12,
+      "description": "Palette HEX, dal colore di fondo in poi, es. [\"#101820\",\"#e4572e\",\"#f3e9dc\"]"
+     },
+     "larghezza": {
+      "type": "integer",
+      "description": "Larghezza del foglio in px",
+      "minimum": 16,
+      "maximum": 12000
+     },
+     "altezza": {
+      "type": "integer",
+      "description": "Altezza del foglio in px",
+      "minimum": 16,
+      "maximum": 12000
+     },
+     "modifiche": {
+      "type": "object",
+      "description": "Campi da cambiare, percorso → valore, es. {\"warp\":40,\"fx.grain.amt\":55,\"fx.paper.on\":true,\"anim.on\":true}. Nomi e limiti si leggono con “parametri”. Se un campo è sbagliato non cambia niente e l’errore dice perché.",
+      "additionalProperties": true
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Modifica il gradiente",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "varia",
+   "title": "Variante",
+   "description": "Genera una variante casuale del gradiente aperto.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "cosa": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "colori",
+        "forma",
+        "texture"
+       ]
+      },
+      "description": "Cosa cambia (colori e forma se manca)"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Variante",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "annulla",
+   "title": "Annulla o ripeti",
+   "description": "Torna indietro, o avanti, nelle modifiche.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "passi": {
+      "type": "integer",
+      "description": "Quanti passi",
+      "minimum": 1,
+      "maximum": 50
+     },
+     "ripeti": {
+      "type": "boolean",
+      "description": "Vai avanti invece che indietro"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Annulla o ripeti",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "anteprima",
+   "title": "Anteprima",
+   "description": "Immagine del gradiente aperto, anche più grande o in un punto preciso dell’animazione.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "lato": {
+      "type": "integer",
+      "description": "Lato lungo in px, fino a 2000",
+      "minimum": 200,
+      "maximum": 2000
+     },
+     "tempo": {
+      "type": "number",
+      "description": "Punto del ciclo animato, da 0 a 1",
+      "minimum": 0,
+      "maximum": 1
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Anteprima",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "sfondo",
+   "title": "Immagine di sfondo",
+   "description": "Mette una foto dietro al gradiente, la regola o la toglie.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "percorso": {
+      "type": "string",
+      "description": "File immagine sul Mac, percorso assoluto o con ~"
+     },
+     "rimuovi": {
+      "type": "boolean",
+      "description": "Toglie lo sfondo"
+     },
+     "modifiche": {
+      "type": "object",
+      "description": "fit (riempi, adatta), zoom 10-600, x e y -3..3, rot, flip, mix (sopra, moltiplica, scolora, sovrapponi, luce, colore, ombre, luci, mappa), amt 0-100, sat, bright, contrast, blur, warp",
+      "additionalProperties": true
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Immagine di sfondo",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "salva",
+   "title": "Salva in archivio",
+   "description": "Salva il gradiente aperto nell’archivio di Grana. Se era già salvato lo aggiorna; le versioni precedenti restano.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "raccolta": {
+      "type": "string",
+      "description": "Raccolta in cui metterlo; se non esiste nasce"
+     },
+     "copia": {
+      "type": "boolean",
+      "description": "Salva come gradiente nuovo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Salva in archivio",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "archivio",
+   "title": "Elenco dell’archivio",
+   "description": "Elenca i gradienti salvati dall’utente, dal più recente, con miniature.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "testo": {
+      "type": "string",
+      "description": "Parte del nome"
+     },
+     "raccolta": {
+      "type": "string",
+      "description": "Solo questa raccolta"
+     },
+     "limite": {
+      "type": "integer",
+      "description": "Quanti, fino a 48",
+      "minimum": 1,
+      "maximum": 48
+     },
+     "provini": {
+      "type": "boolean",
+      "description": "Immagine con le miniature (sì se manca)"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Elenco dell’archivio",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "apri",
+   "title": "Apri dall’archivio",
+   "description": "Apre in Grana un gradiente salvato.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "Id preso da “archivio”"
+     },
+     "nome": {
+      "type": "string",
+      "description": "In alternativa, il nome esatto"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Apri dall’archivio",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "esporta_immagine",
+   "title": "Esporta immagine",
+   "description": "Scrive il gradiente aperto in un file e ne dà il percorso.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "formato": {
+      "type": "string",
+      "description": "png se manca. tiff è a 16 bit",
+      "enum": [
+       "png",
+       "jpg",
+       "webp",
+       "tiff",
+       "pdf"
+      ]
+     },
+     "larghezza": {
+      "type": "integer",
+      "description": "Larghezza finale in px; l’altezza segue le proporzioni",
+      "minimum": 16,
+      "maximum": 16384
+     },
+     "scala": {
+      "type": "number",
+      "description": "In alternativa, moltiplicatore del formato: 2 raddoppia"
+     },
+     "qualita": {
+      "type": "integer",
+      "description": "Per jpg, webp e pdf",
+      "minimum": 20,
+      "maximum": 100
+     },
+     "cartella": {
+      "type": "string",
+      "description": "Cartella di destinazione, percorso assoluto o con ~. Se manca: ~/Pictures/Grana"
+     },
+     "nome": {
+      "type": "string",
+      "description": "Nome del file senza estensione. Un file che esiste già non viene mai sovrascritto"
+     },
+     "copia_appunti": {
+      "type": "boolean",
+      "description": "Copia anche negli appunti (solo png)"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Esporta immagine",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "esporta_video",
+   "title": "Esporta video",
+   "description": "Scrive il ciclo animato in un file. Serve qualche decina di secondi. Durata e movimento si regolano prima con “modifica” (anim.dur, anim.amt, anim.orbit…).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "formato": {
+      "type": "string",
+      "description": "mp4 se manca",
+      "enum": [
+       "mp4",
+       "webm",
+       "gif"
+      ]
+     },
+     "lato_corto": {
+      "type": "integer",
+      "description": "Lato corto in px: 1080 se manca, al massimo 2160, o 720 per gif",
+      "minimum": 120,
+      "maximum": 2160
+     },
+     "fps": {
+      "type": "integer",
+      "description": "30 se manca, 20 per gif",
+      "minimum": 8,
+      "maximum": 60
+     },
+     "ripetizioni": {
+      "type": "integer",
+      "description": "Quante volte ripetere il ciclo",
+      "minimum": 1,
+      "maximum": 10
+     },
+     "qualita": {
+      "type": "integer",
+      "description": "Da 20 a 100",
+      "minimum": 20,
+      "maximum": 100
+     },
+     "cartella": {
+      "type": "string",
+      "description": "Cartella di destinazione, percorso assoluto o con ~. Se manca: ~/Pictures/Grana"
+     },
+     "nome": {
+      "type": "string",
+      "description": "Nome del file senza estensione. Un file che esiste già non viene mai sovrascritto"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Esporta video",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  }
+ ]
+}
