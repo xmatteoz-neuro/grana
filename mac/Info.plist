@@ -8,8 +8,8 @@
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>__VERSION__</string>
 <key>CFBundleVersion</key><string>__BUILD__</string>
-<key>CFBundleDevelopmentRegion</key><string>it</string>
-<key>CFBundleLocalizations</key><array><string>it</string></array>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleLocalizations</key><array><string>en</string><string>it</string><string>de</string><string>fr</string><string>es</string><string>ko</string><string>ja</string><string>zh-Hans</string></array>
 <key>CFBundleIconFile</key><string>Grana</string>
 <key>CFBundleIconName</key><string>Grana</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>

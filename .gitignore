@@ -1,5 +1,5 @@
 build/
 .DS_Store
-# originali pesanti: si rifanno con ./marketing/fai.sh
-marketing/materiali/
-marketing/schermate/
+# materiale personale, solo in locale
+/marketing/
+/docs/anteprima-social.jpg

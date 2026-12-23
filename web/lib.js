@@ -58,7 +58,7 @@ const Lib = (() => {
     }
     bmp.close?.(); const sum = new Uint8Array(await crypto.subtle.digest('SHA-1', await blob.arrayBuffer())), id = 'i' + [...sum].slice(0, 12).map(v => v.toString(16).padStart(2, '0')).join('');
     ram.set(id, blob); const saved = await tx('img', 'readwrite', s => s.put(blob, id)).then(() => !!idb, () => false); if (saved) ram.delete(id);
-    const name = (file.name || 'Immagine').replace(/\.\w{2,5}$/, '').slice(0, 60), old = S.pics.get(id); if (!old) write('pics', id, { name, w, h, bytes: blob.size, ts: Date.now() }); upload();
+    const name = (file.name || tr('Immagine')).replace(/\.\w{2,5}$/, '').slice(0, 60), old = S.pics.get(id); if (!old) write('pics', id, { name, w, h, bytes: blob.size, ts: Date.now() }); upload();
     return { id, name: old?.name || name, w, h };
   }
   let up = false, again = false;
@@ -127,7 +127,7 @@ const Lib = (() => {
     unlog(id) { write('hist', id, null); }, clearHist() { for (const id of [...S.hist.keys()]) write('hist', id, null); },
     pics: () => [...S.pics.values()].sort((a, b) => b.ts - a.ts),
     favs: () => names('model'), fav(n) { const k = key('m', n); write('prefs', k, S.prefs.has(k) ? null : { model: n }); },
-    folders: () => [...new Set([...names('folder'), ...[...S.items.values()].filter(r => !r.del && r.folder).map(r => r.folder)])].sort((a, b) => a.localeCompare(b, 'it')), addFolder(n) { write('prefs', key('r', n), { folder: n }); },
+    folders: () => [...new Set([...names('folder'), ...[...S.items.values()].filter(r => !r.del && r.folder).map(r => r.folder)])].sort((a, b) => a.localeCompare(b, Lingua.locale)), addFolder(n) { write('prefs', key('r', n), { folder: n }); },
     delFolder(n) { write('prefs', key('r', n), null); for (const r of [...S.items.values()]) if (r.folder === n) write('items', r.id, { ...r, folder: '' }); },
   };
 })();

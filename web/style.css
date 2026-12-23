@@ -12,7 +12,11 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden}
-body{background:var(--panel);color:var(--ink);font:400 13px/1.35 Archivo,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+/* Archivo copre le lingue latine; coreano, giapponese e cinese prendono il carattere del sistema */
+:root{--font:Archivo,"Helvetica Neue",Arial,sans-serif}
+[data-l=ko]{--font:Archivo,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}[data-l=ja]{--font:Archivo,"Hiragino Sans","Yu Gothic",sans-serif}[data-l=zh]{--font:Archivo,"PingFang SC","Microsoft YaHei",sans-serif}
+[data-l=ko] body{word-break:keep-all}
+body{background:var(--panel);color:var(--ink);font:400 13px/1.35 var(--font);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;border-radius:5px;-webkit-tap-highlight-color:transparent}
 button:disabled{opacity:.32;cursor:default}
@@ -22,7 +26,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-l
 #app{height:100%;display:grid;grid-template:48px minmax(0,1fr)/minmax(0,1fr) 340px;grid-template-areas:"bar bar" "stage panel"}
 
 /* barra */
-#bar{grid-area:bar;display:flex;align-items:center;gap:8px;padding:0 12px 0 16px;border-bottom:1px solid var(--line);--claude-color:var(--ink);--claude-background:transparent;--claude-radius:5px;--claude-height:32px;--claude-font-family:Archivo,sans-serif}
+#bar{grid-area:bar;display:flex;align-items:center;gap:8px;padding:0 12px 0 16px;border-bottom:1px solid var(--line);--claude-color:var(--ink);--claude-background:transparent;--claude-radius:5px;--claude-height:32px;--claude-font-family:var(--font)}
 .brand{font-weight:600;font-size:15px;font-stretch:112%}
 .name{display:flex;align-items:center;height:32px;margin-left:8px;padding-right:8px;border:1px solid var(--line);border-radius:5px;cursor:text;overflow:hidden}
 .name svg{width:16px;height:16px;flex:none;color:var(--ink3);pointer-events:none}.name:hover,.name:focus-within{background:var(--field)}.name:hover svg{color:var(--ink)}.name:focus-within{border-color:var(--ink3)}
@@ -76,10 +80,10 @@ html.mac:not(.full) #bar{padding-left:86px}
 #tabs button:hover{color:var(--ink)}#tabs [aria-selected=true]{color:var(--ink);font-weight:500;border-color:var(--ink)}
 #pane{flex:1;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--track) transparent}
 section{padding:12px 16px 16px;border-bottom:1px solid var(--line)}section:last-child{border:0}
-h2{font:500 13px/24px Archivo,sans-serif;margin:0 0 6px;display:flex;align-items:center;gap:8px}
+h2{font:500 13px/24px var(--font);margin:0 0 6px;display:flex;align-items:center;gap:8px}
 h2 .txt{margin-left:auto}
 .txt{color:var(--ink2);height:24px;padding:0 6px;margin-right:-6px}.txt:hover{color:var(--ink);background:var(--field)}
-.sub{font:400 12px/20px Archivo,sans-serif;color:var(--ink2);margin:12px 0 6px}
+.sub{font:400 12px/20px var(--font);color:var(--ink2);margin:12px 0 6px}
 .btn.on{background:var(--solid);color:var(--onsolid)}.btn.on:hover:enabled{background:var(--solid);opacity:.9}
 p.note{margin:6px 0 0;color:var(--ink2);line-height:1.45}
 
@@ -152,13 +156,13 @@ p.note{margin:6px 0 0;color:var(--ink2);line-height:1.45}
 .flt [aria-checked=true]{background:var(--ink);color:var(--panel)}.flt [aria-checked=true]:hover{background:var(--ink);color:var(--panel)}
 
 /* effetti */
-.grp{font:400 12px/20px Archivo,sans-serif;color:var(--ink3);margin:0;padding:14px 16px 4px}.grp+.fx{border-top:0}
+.grp{font:400 12px/20px var(--font);color:var(--ink3);margin:0;padding:14px 16px 4px}.grp+.fx{border-top:0}
 .fx{padding:0 16px}.fx h2{margin:0;height:44px;color:var(--ink2)}.ft{flex:1;height:44px;display:flex;align-items:center;gap:6px;text-align:left;font-weight:500}.ft svg{width:14px;height:14px;margin-left:-3px;color:var(--ink3);transition:transform .14s var(--ease)}.ft[aria-expanded=true] svg{transform:rotate(90deg)}.ft:hover{color:var(--ink)}.fx.on h2{color:var(--ink)}
 .fx h2 .sw{margin-left:auto}.fx .body{padding-bottom:14px}
 
 /* finestrelle */
 #pop{position:fixed;z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 28px rgb(0 0 0/.24);padding:12px;width:252px;max-height:calc(100vh - 24px);overflow:auto}
-#pop h3{font:400 12px/20px Archivo,sans-serif;color:var(--ink2);margin:8px 0 2px}#pop h3:first-child{margin-top:0}
+#pop h3{font:400 12px/20px var(--font);color:var(--ink2);margin:8px 0 2px}#pop h3:first-child{margin-top:0}
 .opt{display:flex;justify-content:space-between;gap:12px;width:100%;height:30px;align-items:center;padding:0 8px;text-align:left}.opt:hover,.opt[aria-checked=true]{background:var(--field)}.opt small{font-size:12px;color:var(--ink2)}
 .wh{display:grid;grid-template-columns:1fr 32px 1fr auto;gap:6px;align-items:center;margin-top:4px}
 .inp{width:100%;height:32px;border:0;border-radius:5px;background:var(--field);padding:0 9px}
@@ -184,7 +188,7 @@ p.note{margin:6px 0 0;color:var(--ink2);line-height:1.45}
 #arch nav>button{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;height:32px;padding:0 8px;text-align:left;color:var(--ink2)}
 #arch nav>button:hover{background:var(--field);color:var(--ink)}#arch nav [aria-current=true]{background:var(--field);color:var(--ink);font-weight:500}
 #arch nav span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#arch nav small{font-size:12px;color:var(--ink3);font-weight:400}
-#arch nav h3,.list h3{font:400 12px/20px Archivo,sans-serif;color:var(--ink3);margin:16px 8px 2px}
+#arch nav h3,.list h3{font:400 12px/20px var(--font);color:var(--ink3);margin:16px 8px 2px}
 .foot{margin-top:auto;padding-top:16px;display:flex;flex-direction:column}.foot p{margin:0 8px 6px;font-size:12px;color:var(--ink3)}
 .add{height:32px;padding:0 8px;text-align:left;color:var(--ink2)}.add:hover{color:var(--ink);background:var(--field)}
 #arch .main{display:flex;flex-direction:column;min-height:0}

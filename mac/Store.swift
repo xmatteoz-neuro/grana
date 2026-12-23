@@ -28,13 +28,13 @@ final class Store {
         // file rovinato: si mette da parte e si riparte dalla copia più recente ancora buona
         try? fm.moveItem(at: lib, to: root.appendingPathComponent("archivio-rovinato-\(Int(Date().timeIntervalSince1970)).json"))
         for c in ((try? fm.contentsOfDirectory(at: copies, includingPropertiesForKeys: nil)) ?? []).sorted(by: { $0.path > $1.path }) {
-            if let d = try? Data(contentsOf: c), valid(d) { alert("L’archivio era danneggiato", "Ho ripreso la copia \(c.deletingPathExtension().lastPathComponent). Il file originale è rimasto nella cartella di Grana."); return String(decoding: d, as: UTF8.self) }
+            if let d = try? Data(contentsOf: c), valid(d) { alert(tr("L’archivio era danneggiato"), tr("Ho ripreso la copia {0}. Il file originale è rimasto nella cartella di Grana.", c.deletingPathExtension().lastPathComponent)); return String(decoding: d, as: UTF8.self) }
         }
-        alert("L’archivio era danneggiato", "Non ci sono copie da riprendere. Il file originale è rimasto nella cartella di Grana."); return ""
+        alert(tr("L’archivio era danneggiato"), tr("Non ci sono copie da riprendere. Il file originale è rimasto nella cartella di Grana.")); return ""
     }
 
     func kvPut(_ s: String) throws {
-        let d = Data(s.utf8); guard valid(d) else { throw Oops("dati non validi") }
+        let d = Data(s.utf8); guard valid(d) else { throw Oops(tr("Dati non validi")) }
         do {
             let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
             let today = copies.appendingPathComponent(f.string(from: Date()) + ".json") // la prima scrittura del giorno conserva com'era prima
@@ -45,7 +45,7 @@ final class Store {
             }
             try d.write(to: lib, options: .atomic); warned = false
         } catch {
-            if !warned { warned = true; alert("Non riesco a salvare l’archivio", error.localizedDescription) }
+            if !warned { warned = true; alert(tr("Non riesco a salvare l’archivio"), error.localizedDescription) }
             throw error
         }
     }
@@ -58,11 +58,11 @@ final class Store {
     func flushPrefs() { prefsWork?.cancel(); try? JSONEncoder().encode(prefs).write(to: prefsFile, options: .atomic) }
 
     private func image(_ id: String) throws -> URL {
-        guard id.range(of: "^i[0-9a-f]{24}$", options: .regularExpression) != nil else { throw Oops("immagine non valida") }
+        guard id.range(of: "^i[0-9a-f]{24}$", options: .regularExpression) != nil else { throw Oops(tr("Immagine non valida")) }
         return images.appendingPathComponent(id)
     }
     func imgGet(_ id: String) throws -> [String: String]? { let u = try image(id); guard fm.fileExists(atPath: u.path) else { return nil }; let d = try Data(contentsOf: u); return ["data": d.base64EncodedString(), "type": Self.mime(d) ?? "image/png"] }
-    func imgPut(_ id: String, _ b64: String) throws { guard let d = Data(base64Encoded: b64) else { throw Oops("immagine non valida") }; try d.write(to: image(id), options: .atomic) }
+    func imgPut(_ id: String, _ b64: String) throws { guard let d = Data(base64Encoded: b64) else { throw Oops(tr("Immagine non valida")) }; try d.write(to: image(id), options: .atomic) }
     func imgDel(_ id: String) throws { try? fm.removeItem(at: image(id)) }
 
     static func mime(_ d: Data) -> String? {
@@ -73,12 +73,12 @@ final class Store {
     /// Immagine scelta da un agente: solo immagini vere. Ciò che il motore non legge (HEIC, TIFF…) diventa PNG.
     func readImage(_ path: String) throws -> [String: String] {
         let u = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
-        guard fm.fileExists(atPath: u.path) else { throw Oops("Non trovo \(u.path)") }
-        let d: Data; do { d = try Data(contentsOf: u) } catch { throw Oops("Non posso leggere \(u.path): \(error.localizedDescription)") }
+        guard fm.fileExists(atPath: u.path) else { throw Oops(tr("Non trovo {0}", u.path)) }
+        let d: Data; do { d = try Data(contentsOf: u) } catch { throw Oops(tr("Non posso leggere {0}: {1}", u.path, error.localizedDescription)) }
         let name = u.lastPathComponent; if u.pathExtension.lowercased() == "svg" { return ["data": d.base64EncodedString(), "type": "image/svg+xml", "name": name] }
-        guard let m = Self.mime(d) else { throw Oops("\(name) non è un’immagine") }
+        guard let m = Self.mime(d) else { throw Oops(tr("{0} non è un’immagine", name)) }
         if ["image/png", "image/jpeg", "image/webp"].contains(m) { return ["data": d.base64EncodedString(), "type": m, "name": name] }
-        guard let img = NSImage(data: d), let t = img.tiffRepresentation, let p = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) else { throw Oops("Non riesco a leggere \(name)") }
+        guard let img = NSImage(data: d), let t = img.tiffRepresentation, let p = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) else { throw Oops(tr("Non riesco a leggere {0}", name)) }
         return ["data": p.base64EncodedString(), "type": "image/png", "name": name]
     }
 
@@ -86,7 +86,7 @@ final class Store {
 
     private func open(_ dest: URL) throws -> String {
         let tmp = fm.temporaryDirectory.appendingPathComponent("grana-" + UUID().uuidString)
-        guard fm.createFile(atPath: tmp.path, contents: nil) else { throw Oops("Non posso scrivere il file") }
+        guard fm.createFile(atPath: tmp.path, contents: nil) else { throw Oops(tr("Non posso scrivere il file")) }
         let id = UUID().uuidString; streams[id] = (try FileHandle(forWritingTo: tmp), tmp, dest); return id
     }
     func openPanel(name: String, window: NSWindow?, done: @escaping (Result<String?, Error>) -> Void) {
@@ -99,9 +99,9 @@ final class Store {
         if let w = window, w.isVisible { p.beginSheetModal(for: w, completionHandler: end) } else { end(p.runModal()) }
     }
     func openPath(folder: String?, name: String, ext: String) throws -> String {
-        guard ["png", "jpg", "webp", "tif", "pdf", "mp4", "webm", "gif"].contains(ext) else { throw Oops("formato non previsto") }
+        guard ["png", "jpg", "webp", "tif", "pdf", "mp4", "webm", "gif"].contains(ext) else { throw Oops(tr("Formato non previsto")) }
         let dir = folder.flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) } ?? fm.urls(for: .picturesDirectory, in: .userDomainMask)[0].appendingPathComponent("Grana")
-        do { try fm.createDirectory(at: dir, withIntermediateDirectories: true) } catch { throw Oops("Non posso usare la cartella \(dir.path): \(error.localizedDescription)") }
+        do { try fm.createDirectory(at: dir, withIntermediateDirectories: true) } catch { throw Oops(tr("Non posso usare la cartella {0}: {1}", dir.path, error.localizedDescription)) }
         let clean = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-").trimmingCharacters(in: CharacterSet(charactersIn: ". ")), base = clean.isEmpty ? "gradiente" : String(clean.prefix(120))
         return try open(free(dir.appendingPathComponent(base + "." + ext)))
     }
@@ -110,9 +110,9 @@ final class Store {
         while fm.fileExists(atPath: o.path) { o = URL(fileURLWithPath: b.path + "-\(n)." + e); n += 1 }
         return o
     }
-    func chunk(_ id: String, _ b64: String) throws { guard let s = streams[id], let d = Data(base64Encoded: b64) else { throw Oops("scrittura interrotta") }; try s.handle.write(contentsOf: d) }
+    func chunk(_ id: String, _ b64: String) throws { guard let s = streams[id], let d = Data(base64Encoded: b64) else { throw Oops(tr("Scrittura interrotta")) }; try s.handle.write(contentsOf: d) }
     func end(_ id: String, replacing: Bool) throws -> String {
-        guard let s = streams.removeValue(forKey: id) else { throw Oops("scrittura interrotta") }; try s.handle.close()
+        guard let s = streams.removeValue(forKey: id) else { throw Oops(tr("Scrittura interrotta")) }; try s.handle.close()
         do {
             if replacing, fm.fileExists(atPath: s.dest.path) { _ = try fm.replaceItemAt(s.dest, withItemAt: s.tmp); return s.dest.path } // il pannello ha già chiesto conferma
             let d = free(s.dest); try fm.moveItem(at: s.tmp, to: d); return d.path

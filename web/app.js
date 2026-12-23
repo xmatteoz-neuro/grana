@@ -13,7 +13,7 @@ const svg = d => { const t = document.createElement('template'); t.innerHTML = `
 const X = 'M5 5l8 8M13 5l-8 8', PLAY = 'M6 4.2v9.600l7.500-4.800z', STOP = 'M5.500 5.500h7v7h-7z';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mem = GranaNative ? { get(k, d) { try { return JSON.parse(GranaNative.pref.get(k)) ?? d; } catch { return d; } }, set: GranaNative.pref.set } : { get(k, d) { try { return JSON.parse(localStorage.getItem('grana.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('grana.' + k, JSON.stringify(v)); } catch {} } };
-const num = (v, dec = 0) => v.toLocaleString('it-IT', { maximumFractionDigits: dec, minimumFractionDigits: 0, useGrouping: false });
+const num = (v, dec = 0) => v.toLocaleString(Lingua.locale, { maximumFractionDigits: dec, minimumFractionDigits: 0, useGrouping: false });
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -57,7 +57,7 @@ function frame(t) {
 let playing = false, pt0 = 0, seen = 0, pose = null; // pose: il fotogramma sullo schermo
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const poseT = (t, a) => ({ t: Math.max(0, t), frame: Math.floor(Math.max(0, t) * a.dur * a.gfps + 1e-6) });
-function setPlay(v) { if (v === playing) return; playing = v; q = 1; ema = seen = 0; if (v) pt0 = performance.now(); D.anim.on = v; const b = $('play'), n = v ? 'Ferma' : 'Riproduci'; b.setAttribute('aria-label', n); b.title = n + ' l’animazione (P)'; b.firstElementChild.firstElementChild.setAttribute('d', v ? STOP : PLAY); mem.set('draft', D); binds.forEach(f => f()); dirty(); }
+function setPlay(v) { if (v === playing) return; playing = v; q = 1; ema = seen = 0; if (v) pt0 = performance.now(); D.anim.on = v; const b = $('play'), n = v ? tr('Ferma l’animazione (P)') : tr('Riproduci l’animazione (P)'); b.setAttribute('aria-label', n); b.title = n; b.firstElementChild.firstElementChild.setAttribute('d', v ? STOP : PLAY); mem.set('draft', D); binds.forEach(f => f()); dirty(); }
 const syncPlay = () => { const v = D.anim.on && !calm.matches; if (v && playing) { pt0 = performance.now(); q = 1; ema = seen = 0; } else { setPlay(false); if (v) setPlay(true); } };
 function touch() { live = true; dirty(); binds.forEach(f => f()); clearTimeout(idleT); idleT = setTimeout(settle, 160); }
 function settle() { live = false; ema = 0; if (q !== 1) dirty(); refreshTypeTiles(); }
@@ -87,19 +87,19 @@ function setImgEdit(v) { v = v && !!D.img.id; if (v === imgEdit) return; imgEdit
 function seeImg() { fit(); const { p } = imgCorners(), W = stage.clientWidth, H = stage.clientHeight, m = 28, b = 56, xs = p.map(a => a[0]).concat(view.x, view.x + D.w * view.s), ys = p.map(a => a[1]).concat(view.y, view.y + D.h * view.s), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); if (x0 >= m && x1 <= W - m && y0 >= m && y1 <= H - b) return; const k = Math.max(.25, Math.min(1, (W - 2 * m) / (x1 - x0), (H - m - b) / (y1 - y0))), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; view.x = W / 2 + (view.x - cx) * k; view.y = (H + m - b) / 2 + (view.y - cy) * k; view.s *= k; view.fit = false; }
 function wanted() {
   const o = [];
-  if (imgEdit) { const c = imgCorners(); c.p.forEach(([x, y], i) => o.push({ k: 'c' + i, x, y, cls: 'h grip big', l: 'Ridimensiona l’immagine' })); return o; }
-  if (isMesh()) D.mesh.forEach((p, i) => { const [x, y] = toScr(p.x, p.y); o.push({ k: 'p' + i, x, y, c: p.c, cls: 'h' + (i === sel ? ' sel' : ''), l: `Nodo ${i + 1}, ${p.c}` }); });
+  if (imgEdit) { const c = imgCorners(); c.p.forEach(([x, y], i) => o.push({ k: 'c' + i, x, y, cls: 'h grip big', l: tr('Ridimensiona l’immagine') })); return o; }
+  if (isMesh()) D.mesh.forEach((p, i) => { const [x, y] = toScr(p.x, p.y); o.push({ k: 'p' + i, x, y, c: p.c, cls: 'h' + (i === sel ? ' sel' : ''), l: tr('Nodo {0}, {1}', i + 1, p.c) }); });
   else if (!axisType()) {
-    D.points.forEach((p, i) => { const [x, y] = toScr(p.x, p.y); o.push({ k: 'p' + i, x, y, c: p.c, cls: 'h' + (i === sel ? ' sel' : ''), l: `Punto ${i + 1}, ${p.c}` }); });
+    D.points.forEach((p, i) => { const [x, y] = toScr(p.x, p.y); o.push({ k: 'p' + i, x, y, c: p.c, cls: 'h' + (i === sel ? ' sel' : ''), l: tr('Punto {0}, {1}', i + 1, p.c) }); });
     const p = D.points[sel];
-    if (p) { const [x, y] = toScr(p.x, p.y), u = unit(), a = p.a * Math.PI / 180; o.push({ k: 'rx', x: x + Math.cos(a) * p.rx * u, y: y + Math.sin(a) * p.rx * u, cls: 'h grip', l: 'Lunghezza e angolo' }, { k: 'ry', x: x - Math.sin(a) * p.ry * u, y: y + Math.cos(a) * p.ry * u, cls: 'h grip', l: 'Larghezza' }); }
+    if (p) { const [x, y] = toScr(p.x, p.y), u = unit(), a = p.a * Math.PI / 180; o.push({ k: 'rx', x: x + Math.cos(a) * p.rx * u, y: y + Math.sin(a) * p.rx * u, cls: 'h grip', l: tr('Lunghezza e angolo') }, { k: 'ry', x: x - Math.sin(a) * p.ry * u, y: y + Math.cos(a) * p.ry * u, cls: 'h grip', l: tr('Larghezza') }); }
   } else {
     const f = axisFrame();
-    if (onAxis()) D.stops.forEach((s, i) => { const [x, y] = stopPos(s, f); o.push({ k: 's' + i, x, y, c: s.c, cls: 'h stop' + (i === sel ? ' sel' : ''), l: `Colore al ${Math.round(s.p * 100)}%` }); });
-    const n = { lineare: ['Inizio', 'Fine'], radiale: ['Centro', 'Raggio'], conico: ['Centro', 'Angolo di partenza'], seta: ['Origine', 'Direzione e scala'], velo: ['Dove nasce la luce', 'Dove si spegne'], nastri: ['Primo foglio', 'Ultimo foglio'], sfera: ['Centro', 'Raggio e verso della luce'], alone: ['Centro', 'Raggio dell’anello'], barre: ['Inizio', 'Fine'], nuvole: ['Alto del cielo', 'Orizzonte'], aurora: ['Base delle tende', 'Sommità'], acquerello: ['Origine', 'Direzione e scala'], forme: ['Centro', 'Raggio e direzione'], tubi: ['Centro', 'Direzione e scala'], acqua: ['Orizzonte', 'Riva'], paesaggio: ['Cielo', 'Terra'], marmo: ['Centro del vortice', 'Direzione e scala'], cosmo: ['Centro della nebulosa', 'Direzione e scala'], rilievo: ['Da dove viene la luce', 'Dove va la luce'], campo: ['Punto di attrazione', 'Direzione e scala'], conchiglia: ['Centro', 'Bocca della conchiglia'] }[D.type] || ['Origine', 'Direzione e scala'];
+    if (onAxis()) D.stops.forEach((s, i) => { const [x, y] = stopPos(s, f); o.push({ k: 's' + i, x, y, c: s.c, cls: 'h stop' + (i === sel ? ' sel' : ''), l: tr('Colore al {0}%', Math.round(s.p * 100)) }); });
+    const n = { lineare: [tr('Inizio'), tr('Fine')], radiale: [tr('Centro'), tr('Raggio')], conico: [tr('Centro'), tr('Angolo di partenza')], seta: [tr('Origine'), tr('Direzione e scala')], velo: [tr('Dove nasce la luce'), tr('Dove si spegne')], nastri: [tr('Primo foglio'), tr('Ultimo foglio')], sfera: [tr('Centro'), tr('Raggio e verso della luce')], alone: [tr('Centro'), tr('Raggio dell’anello')], barre: [tr('Inizio'), tr('Fine')], nuvole: [tr('Alto del cielo'), tr('Orizzonte')], aurora: [tr('Base delle tende'), tr('Sommità')], acquerello: [tr('Origine'), tr('Direzione e scala')], forme: [tr('Centro'), tr('Raggio e direzione')], tubi: [tr('Centro'), tr('Direzione e scala')], acqua: [tr('Orizzonte'), tr('Riva')], paesaggio: [tr('Cielo'), tr('Terra')], marmo: [tr('Centro del vortice'), tr('Direzione e scala')], cosmo: [tr('Centro della nebulosa'), tr('Direzione e scala')], rilievo: [tr('Da dove viene la luce'), tr('Dove va la luce')], campo: [tr('Punto di attrazione'), tr('Direzione e scala')], conchiglia: [tr('Centro'), tr('Bocca della conchiglia')] }[D.type] || [tr('Origine'), tr('Direzione e scala')];
     o.push({ k: 'A', x: f.ax, y: f.ay, cls: 'h end a', l: n[0] }, { k: 'B', x: f.bx, y: f.by, cls: 'h end', l: n[1] });
   }
-  const q = D.fx.liquid; if (q.on && q.kind !== 'bordo') { const [x, y] = toScr(q.x, q.y); o.push({ k: 'L', x, y, cls: 'h grip big', l: 'Sposta il vetro' }); }
+  const q = D.fx.liquid; if (q.on && q.kind !== 'bordo') { const [x, y] = toScr(q.x, q.y); o.push({ k: 'L', x, y, cls: 'h grip big', l: tr('Sposta il vetro') }); }
   return o;
 }
 /* Inizio, fine e vetro non escono mai di vista: se sono fuori restano appoggiati al bordo, pronti da riprendere. */
@@ -196,15 +196,15 @@ stage.addEventListener('dblclick', e => {
 });
 function sample(x, y) { const b = engine.tile(D, Math.floor(clamp(x, 0, .999) * D.w), Math.floor(clamp(y, 0, .999) * D.h), 1, 1, 1, { bare: true }); return Color.rgb2hex([b[0] / 255, b[1] / 255, b[2] / 255]); }
 function addAt(sx, sy) {
-  if (isMesh()) return toast('Nella mesh i colori sono i nodi: cambia Colonne e Righe');
-  if (list().length >= MAXC) return toast(`Massimo ${MAXC} colori`);
+  if (isMesh()) return toast(tr('Nella mesh i colori sono i nodi: cambia Colonne e Righe'));
+  if (list().length >= MAXC) return toast(tr('Massimo {0} colori', MAXC));
   if (!axisType()) { const [x, y] = toUv(sx, sy); D.points.push({ x: clamp(x, -.5, 1.5), y: clamp(y, -.5, 1.5), c: sample(x, y), rx: .28, ry: .28, a: 0 }); }
   else D.stops.push(newStop(onAxis() ? stopAt(sx, sy) : .5));
   sel = list().length - 1; commit(); build(); dirty(); requestAnimationFrame(() => { layout(); const n = pool.get((axisType() ? 's' : 'p') + sel); if (n) pickFor(sel, n); });
 }
 function rampHex(p) { const r = buildRamp(D.stops, D.space, D.soft / 100), i = Math.round(p * 1023) * 4; return Color.lab2hex([r[i], r[i + 1], r[i + 2]]); }
 const newStop = p => ({ p, c: rampHex(p), m: .5 });
-function removeAt(i) { if (isMesh()) return toast('Nella mesh i colori sono i nodi: cambia Colonne e Righe'); const l = list(); if (l.length <= (axisType() ? 2 : 1)) return toast(axisType() ? 'Servono almeno due colori' : 'Serve almeno un punto'); l.splice(i, 1); sel = -1; closePop(); commit(); build(); dirty(); }
+function removeAt(i) { if (isMesh()) return toast(tr('Nella mesh i colori sono i nodi: cambia Colonne e Righe')); const l = list(); if (l.length <= (axisType() ? 2 : 1)) return toast(axisType() ? tr('Servono almeno due colori') : tr('Serve almeno un punto')); l.splice(i, 1); sel = -1; closePop(); commit(); build(); dirty(); }
 function select(i) { if (sel === i) return; const had = sel; sel = i; if (tab === 'gradiente' && (D.type === 'punti' && (had < 0) !== (i < 0))) build(); binds.forEach(f => f()); dirty(); }
 
 /* ---------- zoom e spostamento ---------- */
@@ -266,8 +266,8 @@ const parseHex = t => { t = t.trim().replace(/^#/, ''); if (/^[0-9a-f]{3}$/i.tes
 function docColors() { return [...new Set([...list().map(c => c.c), ...(D.type === 'punti' ? [D.bg] : [])])].slice(0, 18); }
 function picker(at, get, set, side = true) {
   let hsv = rgb2hsv(Color.hex2rgb(get()));
-  const dot = el('i'), hd = el('i'), sv = el('div', { class: 'sv', role: 'slider', tabIndex: 0, 'aria-label': 'Saturazione e luminosità, frecce per regolare' }, dot), hu = el('div', { class: 'hu', role: 'slider', tabIndex: 0, 'aria-label': 'Tinta' }, hd);
-  const chip = el('span', { class: 'chip' }), hex = el('input', { class: 'inp', 'aria-label': 'Codice HEX', maxLength: 7, spellcheck: false });
+  const dot = el('i'), hd = el('i'), sv = el('div', { class: 'sv', role: 'slider', tabIndex: 0, 'aria-label': tr('Saturazione e luminosità, frecce per regolare') }, dot), hu = el('div', { class: 'hu', role: 'slider', tabIndex: 0, 'aria-label': tr('Tinta') }, hd);
+  const chip = el('span', { class: 'chip' }), hex = el('input', { class: 'inp', 'aria-label': tr('Codice HEX'), maxLength: 7, spellcheck: false });
   const paint = () => { const h = Color.rgb2hex(hsv2rgb(hsv)); sv.style.setProperty('--hue', hsv[0]); dot.style.left = hsv[1] * 100 + '%'; dot.style.top = (1 - hsv[2]) * 100 + '%'; hd.style.left = hsv[0] / 360 * 100 + '%'; chip.style.setProperty('--c', h); if (document.activeElement !== hex) hex.value = h.toUpperCase(); };
   const put = (soon) => { set(Color.rgb2hex(hsv2rgb(hsv))); paint(); touch(); soon && commitSoon(); };
   const use = h => { const n = rgb2hsv(Color.hex2rgb(h)); if (!n[1]) n[0] = hsv[0]; hsv = n; put(true); };
@@ -276,8 +276,8 @@ function picker(at, get, set, side = true) {
   const keys = (n, f) => n.addEventListener('keydown', e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); f(d, e.shiftKey ? 10 : 1); put(true); } });
   keys(sv, (d, k) => { hsv[1] = clamp(hsv[1] + d[0] * .01 * k, 0, 1); hsv[2] = clamp(hsv[2] + d[1] * .01 * k, 0, 1); }); keys(hu, (d, k) => { hsv[0] = clamp(hsv[0] + (d[0] + d[1]) * k, 0, 359.9); });
   hex.addEventListener('input', () => { const h = parseHex(hex.value); if (h) use(h); }); hex.addEventListener('blur', paint);
-  const row = el('div', { class: 'cpr' }, chip, hex, window.EyeDropper && el('button', { class: 'ic', title: 'Preleva dallo schermo', 'aria-label': 'Preleva dallo schermo', onclick: async () => { try { use((await new EyeDropper().open()).sRGBHex.slice(0, 7)); } catch (e) { if (e.name !== 'AbortError') toast('Il contagocce non è disponibile qui'); } } }, svg('m10 5 3 3M11 7l-6.5 6.5-1 1.5M8.5 9.5l-5 5M9 6.5 11.500 4a1.800 1.800 0 0 1 2.500 2.500L11.500 9')));
-  const sws = el('div', { class: 'sws' }, docColors().map(c => el('button', { class: 'chip', style: '--c:' + c, title: c.toUpperCase(), 'aria-label': 'Usa ' + c, onclick: () => use(c) })));
+  const row = el('div', { class: 'cpr' }, chip, hex, window.EyeDropper && el('button', { class: 'ic', title: tr('Preleva dallo schermo'), 'aria-label': tr('Preleva dallo schermo'), onclick: async () => { try { use((await new EyeDropper().open()).sRGBHex.slice(0, 7)); } catch (e) { if (e.name !== 'AbortError') toast(tr('Il contagocce non è disponibile qui')); } } }, svg('m10 5 3 3M11 7l-6.5 6.5-1 1.5M8.5 9.5l-5 5M9 6.5 11.500 4a1.800 1.800 0 0 1 2.500 2.500L11.500 9')));
+  const sws = el('div', { class: 'sws' }, docColors().map(c => el('button', { class: 'chip', style: '--c:' + c, title: c.toUpperCase(), 'aria-label': tr('Usa {0}', c), onclick: () => use(c) })));
   openPop(at, el('div', {}, sv, hu, row, sws), commit, side); paint();
 }
 const pickFor = (i, at) => picker(at, () => list()[i].c, h => { if (list()[i]) list()[i].c = h; });
@@ -291,7 +291,7 @@ let ready, uid = 0, catalog = null; // catalog: quando c'è, i comandi del panne
 function slider(label, path, o = {}) {
   const [min, max] = o.min !== undefined ? [o.min, o.max] : LIM[path], _ = path && catalog?.push({ path, label, min, max, unit: (o.unit || '').trim() }), step = o.step ?? 1, dec = o.dec ?? (step < 1 ? 1 : 0), def = o.def ?? defP(path);
   const get = o.get || (() => getP(path)), set = o.set || (v => setP(path, v)), id = 'c' + ++uid, bi = min < 0;
-  const r = el('input', { type: 'range', id, min, max, step }), v = el('input', { class: 'val', 'aria-label': label + ', valore', inputMode: 'decimal' }), lb = el('label', { htmlFor: id, title: label + ': trascina per regolare, doppio clic per azzerare' }, label);
+  const r = el('input', { type: 'range', id, min, max, step }), v = el('input', { class: 'val', 'aria-label': tr('{0}, valore', label), inputMode: 'decimal' }), lb = el('label', { htmlFor: id, title: tr('{0}: trascina per regolare, doppio clic per azzerare', label) }, label);
   const row = el('div', { class: 'sl' }, lb, r, v);
   const upd = () => {
     const x = get(); r.value = x; if (document.activeElement !== v) v.value = num(x, dec) + (o.unit || '');
@@ -324,7 +324,7 @@ function sw(label, get, set) { const b = el('button', { class: 'sw', role: 'swit
 const swRow = (label, path) => (catalog?.push({ path, label, bool: true }), 0) || el('div', { class: 'row' }, el('span', {}, label), sw(label, () => getP(path), v => { setP(path, v); touch(); commit(); build(); }));
 function chipBtn(label, get, set) { const b = el('button', { class: 'chip', title: label, 'aria-label': label, 'aria-haspopup': 'true', onclick: () => popAt === b ? closePop() : picker(b, get, set, false) }); const u = () => b.style.setProperty('--c', get()); binds.push(u); u(); return b; }
 function hexIn(label, get, set) { const n = el('input', { class: 'hex', 'aria-label': label, maxLength: 7, spellcheck: false }); const u = () => { if (document.activeElement !== n) n.value = get(); }; n.addEventListener('input', () => { const h = parseHex(n.value); if (h) { set(h); touch(); } }); n.addEventListener('blur', () => { commit(); u(); }); n.addEventListener('keydown', e => e.key === 'Enter' && n.blur()); binds.push(u); u(); return n; }
-const colRow = (label, path) => (catalog?.push({ path, label, color: true }), 0) || el('div', { class: 'row' }, el('span', {}, label), chipBtn(label, () => getP(path), h => setP(path, h)), hexIn('Codice HEX: ' + label, () => getP(path), h => setP(path, h)));
+const colRow = (label, path) => (catalog?.push({ path, label, color: true }), 0) || el('div', { class: 'row' }, el('span', {}, label), chipBtn(label, () => getP(path), h => setP(path, h)), hexIn(tr('Codice HEX: {0}', label), () => getP(path), h => setP(path, h)));
 const btn = (t, f, tip) => el('button', { class: 'btn', onclick: f, title: tip || '' }, t);
 const sec = (title, ...k) => el('section', {}, title && el('h2', {}, ...[title].flat()), ...k);
 
@@ -410,13 +410,13 @@ async function fromImage(file) {
     const d2 = (a, c) => (a[0] - c[0]) ** 2 + (a[1] - c[1]) ** 2 * 3 + (a[2] - c[2]) ** 2 * 3 + ((a[3] - c[3]) ** 2 + (a[4] - c[4]) ** 2) * .02;
     const K = [P[0]]; while (K.length < Math.min(6, P.length)) { let best = 0, bi = 0; P.forEach((p, i) => { const d = Math.min(...K.map(c => d2(p, c))); if (d > best) { best = d; bi = i; } }); K.push(P[bi]); }
     let ce = K.map(c => [...c]); for (let n = 0; n < 14; n++) { const s = ce.map(() => [0, 0, 0, 0, 0, 0]); for (const p of P) { let j = 0, bd = 1e9; ce.forEach((c, i) => { const d = d2(p, c); if (d < bd) { bd = d; j = i; } }); p.forEach((v, i) => s[j][i] += v); s[j][5]++; } ce = s.map((v, i) => v[5] ? v.slice(0, 5).map(x => x / v[5]) : ce[i]); }
-    ce.sort((a, b) => a[0] - b[0]); applyColors(ce.map(c => Color.lab2hex(c)), ce.map(c => [+c[3].toFixed(3), +c[4].toFixed(3)])); toast('Colori presi da ' + file.name);
-  } catch { toast('Non riesco a leggere questa immagine'); }
+    ce.sort((a, b) => a[0] - b[0]); applyColors(ce.map(c => Color.lab2hex(c)), ce.map(c => [+c[3].toFixed(3), +c[4].toFixed(3)])); toast(tr('Colori presi da {0}', file.name));
+  } catch { toast(tr('Non riesco a leggere questa immagine')); }
 }
 function palettePop() {
-  const paste = el('input', { class: 'inp', placeholder: '#0A2FA8 #3F7CF2 #E9F0FF', 'aria-label': 'Incolla codici HEX', spellcheck: false });
+  const paste = el('input', { class: 'inp', placeholder: '#0A2FA8 #3F7CF2 #E9F0FF', 'aria-label': tr('Incolla codici HEX'), spellcheck: false });
   paste.addEventListener('input', () => { const c = (paste.value.match(/#?\b[0-9a-f]{6}\b/gi) || []).map(parseHex).filter(Boolean).slice(0, MAXC); if (c.length > 1) paste.dataset.ok = 1, applyColorsKeep(c); });
-  return el('div', {}, el('h3', {}, 'Incolla i colori del brand'), paste, el('h3', {}, 'Tavolozze'), PALETTES.map(([n, c]) => el('button', { class: 'pal', onclick: () => applyColorsKeep(c) }, el('span', {}, n), el('div', {}, c.map(x => el('i', { style: 'background:' + x }))))));
+  return el('div', {}, el('h3', {}, tr('Incolla i colori del brand')), paste, el('h3', {}, tr('Tavolozze')), PALETTES.map(([n, c]) => el('button', { class: 'pal', onclick: () => applyColorsKeep(c) }, el('span', {}, nome(n)), el('div', {}, c.map(x => el('i', { style: 'background:' + x }))))));
 }
 function applyColorsKeep(c) { const p = $('pop'), hold = [...p.childNodes], at = popAt; popClose = null; if (D.type === 'punti' && c.length > D.points.length + 1) while (D.points.length < c.length - 1) D.points.push({ x: rnd(.1, .9), y: rnd(.1, .9), c: '#888888', rx: .3, ry: .3, a: 0 }); applyColors(c); if (hold.length && at) p.hidden = false; }
 
@@ -454,17 +454,17 @@ function vary() {
 
 /* ---------- schede ---------- */
 const fxOpen = new Map(); // blocchi aperti o chiusi a mano; gli altri seguono l'interruttore
-const MOTI = [['Respiro', { dur: 9, amt: 22, orbit: 25 }], ['Deriva', { dur: 8, amt: 45, orbit: 60 }], ['Corrente', { dur: 10, amt: 40, orbit: 30, flow: 1 }], ['Impulso', { dur: 4, amt: 28, orbit: 20, flow: 1 }], ['Vortice', { dur: 12, amt: 35, orbit: 20, spin: 1 }], ['Agitato', { dur: 5, amt: 80, orbit: 90 }]];
-const MET = ENUM['fx.mat.kind'].slice(0, 6), TINTE = [['Argento', '#dfe3e8'], ['Oro', '#e8b64c'], ['Rame', '#dc8b62'], ['Grafite', '#5c636c']];
-const TYPES = [['punti', 'Punti'], ['rete', 'Mesh'], ['lineare', 'Lineare'], ['radiale', 'Radiale'], ['conico', 'Conico'], ['velo', 'Fasci'], ['alone', 'Alone'], ['sfera', 'Sfera'], ['filamenti', 'Filamenti'], ['aurora', 'Aurora'], ['seta', 'Seta'], ['nastri', 'Nastri'], ['liquido', 'Liquido'], ['acquerello', 'Acquerello'], ['isole', 'Isole'], ['forme', 'Forme'], ['tubi', 'Tubi'], ['barre', 'Barre'], ['nuvole', 'Nuvole'], ['cosmo', 'Cosmo'], ['acqua', 'Acqua'], ['paesaggio', 'Paesaggio'], ['rilievo', 'Rilievo'], ['marmo', 'Marmo'], ['cellule', 'Cellule'], ['campo', 'Reticolo'], ['conchiglia', 'Nautilo']];
-const FORME = { cerchio: 'Cerchio', anello: 'Anello', quadrato: 'Quadrato', pillola: 'Pillola', fiore: 'Fiore', petalo: 'Petalo', stella: 'Stella', luna: 'Luna', macchia: 'Macchia', cuore: 'Cuore' };
+const MOTI = [[voce('Respiro'), { dur: 9, amt: 22, orbit: 25 }], [voce('Deriva'), { dur: 8, amt: 45, orbit: 60 }], [voce('Corrente'), { dur: 10, amt: 40, orbit: 30, flow: 1 }], [voce('Impulso'), { dur: 4, amt: 28, orbit: 20, flow: 1 }], [voce('Vortice'), { dur: 12, amt: 35, orbit: 20, spin: 1 }], [voce('Agitato'), { dur: 5, amt: 80, orbit: 90 }]];
+const MET = ENUM['fx.mat.kind'].slice(0, 6), TINTE = [[voce('Argento'), '#dfe3e8'], [voce('Oro'), '#e8b64c'], [voce('Rame'), '#dc8b62'], [voce('Grafite'), '#5c636c']];
+const TYPES = [['punti', voce('Punti')], ['rete', voce('Mesh')], ['lineare', voce('Lineare')], ['radiale', voce('Radiale')], ['conico', voce('Conico')], ['velo', voce('Fasci')], ['alone', voce('Alone')], ['sfera', voce('Sfera')], ['filamenti', voce('Filamenti')], ['aurora', voce('Aurora')], ['seta', voce('Seta')], ['nastri', voce('Nastri')], ['liquido', voce('Liquido')], ['acquerello', voce('Acquerello')], ['isole', voce('Isole')], ['forme', voce('Forme')], ['tubi', voce('Tubi')], ['barre', voce('Barre')], ['nuvole', voce('Nuvole')], ['cosmo', voce('Cosmo')], ['acqua', voce('Acqua')], ['paesaggio', voce('Paesaggio')], ['rilievo', voce('Rilievo')], ['marmo', voce('Marmo')], ['cellule', voce('Cellule')], ['campo', voce('Reticolo')], ['conchiglia', voce('Nautilo')]];
+const FORME = { cerchio: voce('Cerchio'), anello: voce('Anello'), quadrato: voce('Quadrato'), pillola: voce('Pillola'), fiore: voce('Fiore'), petalo: voce('Petalo'), stella: voce('Stella'), luna: voce('Luna'), macchia: voce('Macchia'), cuore: voce('Cuore') };
 function rampBar() {
-  const cv = el('canvas', { width: 560, height: 1, title: 'Clicca per aggiungere un colore' }), box = el('div', { id: 'ramp' }, cv), W = () => box.clientWidth, ns = [], ms = [];
+  const cv = el('canvas', { width: 560, height: 1, title: tr('Clicca per aggiungere un colore') }), box = el('div', { id: 'ramp' }, cv), W = () => box.clientWidth, ns = [], ms = [];
   const at = e => { const r = box.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1); };
   const drag = (n, f, tap) => n.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); n.focus(); n.setPointerCapture(e.pointerId); let mv = false; const x0 = e.clientX; closePop(); n.onpointermove = ev => { if (!mv && Math.abs(ev.clientX - x0) < 3) return; mv = true; f(at(ev)); touch(); }; n.onpointerup = n.onpointercancel = () => { n.onpointermove = null; mv ? commit() : tap?.(); }; });
   const nxt = i => { const s = D.stops[i]; let b = -1; D.stops.forEach((o, j) => { if (j !== i && (o.p > s.p || (o.p === s.p && j > i)) && (b < 0 || o.p < D.stops[b].p)) b = j; }); return b; };
   D.stops.forEach((_, i) => {
-    const n = el('button', { class: 's' }), m = el('button', { class: 'm', title: 'Punto medio della sfumatura', 'aria-label': 'Punto medio' }); ns.push(n); ms.push(m); box.append(m, n);
+    const n = el('button', { class: 's' }), m = el('button', { class: 'm', title: tr('Punto medio della sfumatura'), 'aria-label': tr('Punto medio') }); ns.push(n); ms.push(m); box.append(m, n);
     n.addEventListener('focus', () => select(i));
     drag(n, p => { D.stops[i].p = +p.toFixed(4); }, () => pickFor(i, n));
     drag(m, p => { const s = D.stops[i], t = D.stops[nxt(i)]; if (t) s.m = clamp((p - s.p) / Math.max(t.p - s.p, .001), .05, .95); });
@@ -472,22 +472,22 @@ function rampBar() {
     n.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); D.stops[i].p = clamp(D.stops[i].p + d * (e.shiftKey ? .05 : .01), 0, 1); touch(); commitSoon(); } else if (e.key === 'Enter') { e.preventDefault(); pickFor(i, n); } });
     m.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); D.stops[i].m = clamp(D.stops[i].m + d * .02, .05, .95); touch(); commitSoon(); } });
   });
-  cv.addEventListener('click', e => { if (D.stops.length >= MAXC) return toast(`Massimo ${MAXC} colori`); D.stops.push(newStop(+at(e).toFixed(4))); sel = D.stops.length - 1; commit(); build(); dirty(); });
+  cv.addEventListener('click', e => { if (D.stops.length >= MAXC) return toast(tr('Massimo {0} colori', MAXC)); D.stops.push(newStop(+at(e).toFixed(4))); sel = D.stops.length - 1; commit(); build(); dirty(); });
   const upd = () => {
     const r = buildRamp(D.stops, D.space, D.soft / 100), im = new ImageData(560, 1); for (let i = 0; i < 560; i++) { const k = Math.round(i / 559 * 1023) * 4, c = Color.lab2lin([r[k], r[k + 1], r[k + 2]]); for (let j = 0; j < 3; j++) im.data[i * 4 + j] = clamp(Color.enc(clamp(c[j], 0, 1)), 0, 1) * 255; im.data[i * 4 + 3] = 255; } cv.getContext('2d').putImageData(im, 0, 0);
-    ns.forEach((n, i) => { const s = D.stops[i]; if (!s) return; n.style.left = s.p * 100 + '%'; n.style.setProperty('--c', s.c); n.classList.toggle('sel', i === sel); n.setAttribute('aria-label', `Colore ${s.c} al ${Math.round(s.p * 100)}%`); const b = nxt(i), t = D.stops[b], m = ms[i]; m.hidden = !t || t.p - s.p < .06; if (t) m.style.left = (s.p + (t.p - s.p) * s.m) * 100 + '%'; });
+    ns.forEach((n, i) => { const s = D.stops[i]; if (!s) return; n.style.left = s.p * 100 + '%'; n.style.setProperty('--c', s.c); n.classList.toggle('sel', i === sel); n.setAttribute('aria-label', tr('Colore {0} al {1}%', s.c, Math.round(s.p * 100))); const b = nxt(i), t = D.stops[b], m = ms[i]; m.hidden = !t || t.p - s.p < .06; if (t) m.style.left = (s.p + (t.p - s.p) * s.m) * 100 + '%'; });
   };
   binds.push(upd); upd(); return box;
 }
 function meshChips() {
-  return el('div', { class: 'mesh', style: `grid-template-columns:repeat(${D.mc},1fr)` }, D.mesh.map((_, i) => { const b = el('button', { class: 'chip', onclick: () => { select(i); popAt === b ? closePop() : pickFor(i, b); } }); const u = () => { const p = D.mesh[i]; if (!p) return; b.style.setProperty('--c', p.c); b.classList.toggle('sel', i === sel); b.title = p.c.toUpperCase(); b.setAttribute('aria-label', `Nodo ${i + 1}, ${p.c}`); }; binds.push(u); u(); return b; }));
+  return el('div', { class: 'mesh', style: `grid-template-columns:repeat(${D.mc},1fr)` }, D.mesh.map((_, i) => { const b = el('button', { class: 'chip', onclick: () => { select(i); popAt === b ? closePop() : pickFor(i, b); } }); const u = () => { const p = D.mesh[i]; if (!p) return; b.style.setProperty('--c', p.c); b.classList.toggle('sel', i === sel); b.title = p.c.toUpperCase(); b.setAttribute('aria-label', tr('Nodo {0}, {1}', i + 1, p.c)); }; binds.push(u); u(); return b; }));
 }
 function colorRows() {
   if (isMesh()) return [meshChips()];
   const l = list(), ord = l.map((_, i) => i); if (axisType()) ord.sort((a, b) => l[a].p - l[b].p);
   return ord.map(i => {
     const get = () => list()[i]?.c || '#000000', set = h => { if (list()[i]) list()[i].c = h; }, info = el('small');
-    const r = el('div', { class: 'cl', onpointerdown: () => select(i), onfocusin: () => select(i) }, chipBtn('Cambia colore', get, set), hexIn('Codice HEX', get, set), info, el('button', { class: 'ic', title: 'Rimuovi', 'aria-label': 'Rimuovi colore', onclick: () => removeAt(i) }, svg(X)));
+    const r = el('div', { class: 'cl', onpointerdown: () => select(i), onfocusin: () => select(i) }, chipBtn(tr('Cambia colore'), get, set), hexIn(tr('Codice HEX'), get, set), info, el('button', { class: 'ic', title: tr('Rimuovi'), 'aria-label': tr('Rimuovi colore'), onclick: () => removeAt(i) }, svg(X)));
     const u = () => { const o = list()[i]; if (!o) return; r.classList.toggle('sel', i === sel); info.textContent = axisType() ? Math.round(o.p * 100) + '%' : `${Math.round(o.x * 100)}, ${Math.round(o.y * 100)}`; }; binds.push(u); u(); return r;
   });
 }
@@ -505,149 +505,150 @@ function recolor(c, ordered) { // ordered: segue una rampa, si gira soltanto se 
   const st = [...D.stops].sort((a, b) => a.p - b.p), up = lum(st[0].c) <= lum(st[st.length - 1].c); if (!ordered) c = reduce(c, 7).sort(byLum); if ((lum(c[0]) <= lum(c[c.length - 1])) !== up) c = [...c].reverse(); applyColors(c);
 }
 const rampCols = d => { const u = duo(d); if (u) { const [a, b] = [u[0][u[1]], u[0][u[2]]].sort(byLum); return [a, mixHex(a, b, .33), mixHex(a, b, .67), b]; } return fam(d.type) === 'asse' ? [...d.stops].sort((a, b) => a.p - b.p).map(s => s.c) : colsOf(d, fam(d.type)); };
+const fromModel = p => ({ ...p, name: nome(p.name), ...(D?.img.id ? { img: D.img } : {}) }); // il gradiente nuovo prende il nome che si legge; il modello tiene il suo
 function applyPreset(p) {
-  if (ui.apply === 'tutto') return load(D.img.id ? { ...p, img: D.img } : p, true); // l'immagine di sfondo è tua: il modello le cambia solo il gradiente sopra
+  if (ui.apply === 'tutto') return load(fromModel(p), true); // l'immagine di sfondo è tua: il modello le cambia solo il gradiente sopra
   if (ui.apply === 'texture') { D.fx = clone(p.fx); closePop(); commit(); build(); dirty(); return; }
   if (ui.apply === 'colori') return recolor(rampCols(p), fam(p.type) === 'asse');
   const c = rampCols(D), o = fam(D.type) === 'asse', { w, h, dpi, fx, name, anim, img } = D; for (const k in axMem) delete axMem[k]; for (const k in warpMem) delete warpMem[k]; D = { ...clone(p), w, h, dpi, fx, name, anim, img }; recolor(c, o);
 }
 const STAR = 'M9 2.600l1.950 4.050 4.450.6-3.250 3.100.8 4.400L9 12.600l-3.950 2.150.8-4.400L2.600 7.250l4.450-.6z', MORE = 'M4 9h.01M9 9h.01M14 9h.01';
-const star = (on, name, f) => el('button', { class: 'star', 'aria-pressed': !!on, title: on ? 'Togli dai preferiti' : 'Aggiungi ai preferiti', 'aria-label': (on ? 'Togli dai preferiti: ' : 'Aggiungi ai preferiti: ') + name, onclick: f }, svg(STAR));
-function modelTile(p, i, click) { const b = el('button', { class: 'tile', onclick: click }, thumbEl(coarse(p), 'm' + i), el('span', {}, p.name, p.anim.on && svg(PLAY))); if (p.anim.on) hoverPlay(b, coarse(p)); return el('div', { class: 'saved' }, b, star(Lib.favs().includes(p.name), p.name, () => Lib.fav(p.name))); }
+const star = (on, name, f) => el('button', { class: 'star', 'aria-pressed': !!on, title: on ? tr('Togli dai preferiti') : tr('Aggiungi ai preferiti'), 'aria-label': on ? tr('Togli dai preferiti: {0}', name) : tr('Aggiungi ai preferiti: {0}', name), onclick: f }, svg(STAR));
+function modelTile(p, i, click) { const b = el('button', { class: 'tile', onclick: click }, thumbEl(coarse(p), 'm' + i), el('span', {}, nome(p.name), p.anim.on && svg(PLAY))); if (p.anim.on) hoverPlay(b, coarse(p)); return el('div', { class: 'saved' }, b, star(Lib.favs().includes(p.name), nome(p.name), () => Lib.fav(p.name))); }
 const TABS = {
   modelli() {
     const favs = Lib.favs(), show = PRESETS.map((p, i) => [p, i]).filter(([p]) => ui.cat === 'Preferiti' ? favs.includes(p.name) : inCat(p));
     return [
-      sec(['Modelli', el('span', { class: 'cnt' }, show.length)],
-        el('div', { class: 'flt', role: 'radiogroup', 'aria-label': 'Stile' }, ['Tutti', 'Preferiti', 'Animati', ...GALLERY.map(g => g[0])].map(c => el('button', { role: 'radio', 'aria-checked': ui.cat === c, onclick: () => { ui.cat = c; saveUi(); build(); } }, c))),
-        el('div', { class: 'row' }, el('span', {}, 'Applica')), seg('Cosa prendere dal modello', [['tutto', 'Tutto'], ['colori', 'Colori'], ['forma', 'Forma'], ['texture', 'Texture']], () => ui.apply, v => { ui.apply = v; saveUi(); binds.forEach(f => f()); }),
-        show.length ? el('div', { class: 'tiles two', style: 'margin-top:10px' }, show.map(([p, i]) => modelTile(p, i, () => applyPreset(p)))) : el('p', { class: 'note' }, 'Tocca la stella su un modello per ritrovarlo qui.'),
-        el('p', { class: 'note' }, 'Il modello si adatta al formato che stai usando. Con Colori, Forma o Texture prendi solo quella parte e tieni il resto del tuo lavoro.')),
+      sec([tr('Modelli'), el('span', { class: 'cnt' }, show.length)],
+        el('div', { class: 'flt', role: 'radiogroup', 'aria-label': tr('Stile') }, [voce('Tutti'), voce('Preferiti'), voce('Animati'), ...GALLERY.map(g => g[0])].map(c => el('button', { role: 'radio', 'aria-checked': ui.cat === c, onclick: () => { ui.cat = c; saveUi(); build(); } }, tr(c)))),
+        el('div', { class: 'row' }, el('span', {}, tr('Applica'))), seg(tr('Cosa prendere dal modello'), [['tutto', tr('Tutto')], ['colori', tr('Colori')], ['forma', tr('Forma')], ['texture', tr('Texture')]], () => ui.apply, v => { ui.apply = v; saveUi(); binds.forEach(f => f()); }),
+        show.length ? el('div', { class: 'tiles two', style: 'margin-top:10px' }, show.map(([p, i]) => modelTile(p, i, () => applyPreset(p)))) : el('p', { class: 'note' }, tr('Tocca la stella su un modello per ritrovarlo qui.')),
+        el('p', { class: 'note' }, tr('Il modello si adatta al formato che stai usando. Con Colori, Forma o Texture prendi solo quella parte e tieni il resto del tuo lavoro.'))),
     ];
   },
   gradiente() {
-    typeTiles = TYPES.map(([k, n]) => ({ k, n, c: el('canvas', { width: 176, height: 112 }) }));
+    typeTiles = TYPES.map(([k, n]) => ({ k, n: tr(n), c: el('canvas', { width: 176, height: 112 }) }));
     const p = () => D.points[sel], P = (l, k, min, max, o) => slider(l, '', { min, max, def: o.def, step: o.step || 1, unit: o.unit, shows: true, get: () => p() ? o.get(p()[k]) : 0, set: v => { if (p()) p()[k] = o.set(v); } }), pc = { def: 32, get: v => v * 100, set: v => v / 100, unit: '%' };
     const T = D.type, warpOn = () => D.warp > 0, w = (l, k, o) => slider(l, k, { dep: warpOn, ...o });
     return [
-      sec('Tipo', el('div', { class: 'tiles four', role: 'radiogroup', 'aria-label': 'Tipo di gradiente' }, typeTiles.map(t => { const b = el('button', { class: 'tile', role: 'radio', 'aria-checked': t.k === T, onclick: () => setType(t.k) }, t.c, el('span', {}, t.n)); return b; }))),
-      sec(['Colori', !isMesh() && el('button', { class: 'txt', onclick: () => { const s = stage.getBoundingClientRect(); if (axisType()) { const st = [...D.stops].sort((a, b) => a.p - b.p); let g = 0, at = .5; for (let i = 1; i < st.length; i++) if (st[i].p - st[i - 1].p > g) { g = st[i].p - st[i - 1].p; at = (st[i].p + st[i - 1].p) / 2; } if (D.stops.length >= MAXC) return toast(`Massimo ${MAXC} colori`); D.stops.push(newStop(at)); sel = D.stops.length - 1; commit(); build(); dirty(); } else { const [a, b] = toScr(rnd(.25, .75), rnd(.25, .75)); addAt(a, b); } } }, 'Aggiungi')],
+      sec(tr('Tipo'), el('div', { class: 'tiles four', role: 'radiogroup', 'aria-label': tr('Tipo di gradiente') }, typeTiles.map(t => { const b = el('button', { class: 'tile', role: 'radio', 'aria-checked': t.k === T, onclick: () => setType(t.k) }, t.c, el('span', {}, t.n)); return b; }))),
+      sec([tr('Colori'), !isMesh() && el('button', { class: 'txt', onclick: () => { const s = stage.getBoundingClientRect(); if (axisType()) { const st = [...D.stops].sort((a, b) => a.p - b.p); let g = 0, at = .5; for (let i = 1; i < st.length; i++) if (st[i].p - st[i - 1].p > g) { g = st[i].p - st[i - 1].p; at = (st[i].p + st[i - 1].p) / 2; } if (D.stops.length >= MAXC) return toast(tr('Massimo {0} colori', MAXC)); D.stops.push(newStop(at)); sel = D.stops.length - 1; commit(); build(); dirty(); } else { const [a, b] = toScr(rnd(.25, .75), rnd(.25, .75)); addAt(a, b); } } }, tr('Aggiungi'))],
         axisType() && rampBar(), ...colorRows(),
-        el('div', { class: 'btns' }, (() => { const b = btn('Tavolozze', () => popAt === b ? closePop() : openPop(b, palettePop())); return b; })(), btn('Da immagine', () => $('fimg').click(), 'Estrae sei colori da una foto'), btn('Mescola', shuffleColors), axisType() && btn('Inverti', () => { D.stops.forEach(s => s.p = 1 - s.p); const st = [...D.stops].sort((a, b) => a.p - b.p); const m = st.map(s => s.m); st.forEach((s, i) => s.m = i < st.length - 1 ? 1 - m[i + 1] : .5); touch(); commit(); }))),
+        el('div', { class: 'btns' }, (() => { const b = btn(tr('Tavolozze'), () => popAt === b ? closePop() : openPop(b, palettePop())); return b; })(), btn(tr('Da immagine'), () => $('fimg').click(), tr('Estrae sei colori da una foto')), btn(tr('Mescola'), shuffleColors), axisType() && btn(tr('Inverti'), () => { D.stops.forEach(s => s.p = 1 - s.p); const st = [...D.stops].sort((a, b) => a.p - b.p); const m = st.map(s => s.m); st.forEach((s, i) => s.m = i < st.length - 1 ? 1 - m[i + 1] : .5); touch(); commit(); }))),
       imageSec(),
-      isMesh() && sec('Griglia', el('div', { class: 'row' }, el('span', {}, 'Colonne'), seg('Colonne', [2, 3, 4, 5].map(n => [n, n]), () => D.mc, v => { resizeMesh(v, D.mr); touch(); commit(); build(); })), el('div', { class: 'row' }, el('span', {}, 'Righe'), seg('Righe', [2, 3, 4].map(n => [n, n]), () => D.mr, v => { resizeMesh(D.mc, v); touch(); commit(); build(); })), slider('Fusione', 'msoft'),
-        el('div', { class: 'btns' }, btn('Raddrizza i nodi', () => { const g = gridMesh(D.mc, D.mr, () => 0); D.mesh.forEach((m, i) => { m.x = g[i].x; m.y = g[i].y; }); touch(); commit(); }), btn('Muovi i nodi', () => { moveMesh(); touch(); commit(); }))),
-      T === 'punti' && (p() ? sec('Punto selezionato', P('Lunghezza', 'rx', 2, 200, pc), P('Larghezza', 'ry', 2, 200, pc), P('Angolo', 'a', -180, 180, { def: 0, get: v => ((v + 540) % 360) - 180, set: v => v, unit: '°' })) : null),
-      T === 'punti' && sec('Sfondo', el('div', { class: 'row' }, el('span', {}, 'Colore'), chipBtn('Colore di sfondo', () => D.bg, h => D.bg = h), hexIn('Codice HEX dello sfondo', () => D.bg, h => D.bg = h)), slider('Presenza', 'bgAmt'), slider('Fusione', 'blend')),
-      axisType() && sec('Sfumatura',
-        seg('Spazio colore', [['oklab', 'OKLab', 'Passaggi uniformi per l’occhio'], ['oklch', 'Vivace', 'OKLCh: attraversa le tinte, senza grigi'], ['linear', 'Luce', 'Luce lineare'], ['srgb', 'Classico', 'Come i gradienti CSS e Photoshop']], () => D.space, v => { D.space = v; touch(); commit(); }),
-        slider('Morbidezza', 'soft'), T === 'lineare' && slider('Curvatura', 'bow'),
-        slider('Gradini', 'steps'), slider('Bordo gradini', 'stepe', { dep: () => D.steps > 1 }),
-        onAxis() && slider('Ripetizioni', 'rep', { shows: true }),
-        onAxis() && swRow('Specchio', 'mirror'),
-        onAxis() && slider('Stacco', 'seam', { dep: () => (D.rep > 1 || T === 'conico') && !D.mirror }),
-        T === 'conico' && slider('Torsione', 'twist')),
-      { radiale: () => sec('Radiale', segP('Forma del radiale', 'rshape', [['cerchio', 'Cerchio'], ['quadro', 'Quadro'], ['rombo', 'Rombo'], ['triangolo', 'Triangolo']]), slider('Ellisse', 'ratio', { unit: '%' }), slider('Fuoco spostato', 'focus', { dep: () => D.rshape === 'cerchio' })),
-        nastri: () => sec('Nastri', slider('Fogli', 'ncount'), slider('Ondulazione', 'nwave'), slider('Bordo netto', 'nedge'), slider('Ombra', 'nshade')),
-        sfera: () => sec('Sfera', slider('Luce frontale', 'slat'), slider('Morbidezza', 'ssoft'), slider('Atmosfera', 'satm'), slider('Superficie', 'ssurf')),
-        alone: () => sec('Alone', slider('Vuoto', 'hole'), slider('Diffusione', 'fall'), slider('Raggi', 'rays'), slider('Densità raggi', 'rfreq', { dep: () => D.rays > 0 }), slider('Asimmetria', 'asym')),
-        liquido: () => sec('Liquido', slider('Riflessi', 'lband', { step: .1 }), slider('Rilievo', 'lrel'), slider('Lucentezza', 'lgloss')),
-        filamenti: () => sec('Filamenti', slider('Intreccio', 'fden'), slider('Bagliore', 'fglow'), slider('Dettaglio', 'fdet')),
-        isole: () => sec('Isole', slider('Contrasto', 'iamp'), slider('Pendenza', 'itilt'), slider('Frastagliatura', 'idet'), slider('Curve di livello', 'iline')),
-        barre: () => sec('Barre', segP('Profilo delle barre', 'bprof', [['arco', 'Arco'], ['onda', 'Onda'], ['casuale', 'Casuale'], ['scala', 'Scala']]), slider('Numero', 'bn'), slider('Sfalsamento', 'boff'), slider('Volume', 'bshade'), slider('Spazio', 'bgap')),
-        nuvole: () => sec('Nuvole', slider('Copertura', 'nucov'), slider('Nitidezza', 'nudef'), slider('Dettaglio', 'nudet'), slider('Vento', 'nuwind'), slider('Grandezza', 'nusize')),
-        aurora: () => sec('Aurora', slider('Tende', 'aun'), slider('Pieghe', 'aufold'), slider('Raggi', 'auray'), slider('Altezza', 'auhigh')),
-        acquerello: () => sec('Acquerello', slider('Stesure', 'acn'), slider('Copertura', 'accov'), slider('Bordo scuro', 'acedge'), slider('Fioriture', 'acbloom'), slider('Pigmento', 'acpig'), slider('Acqua', 'acwet'), slider('Granulazione', 'acgran')),
-        forme: () => sec('Forme', tilesP('fkind', 'Forma', FORME, k => mk('', { w: 460, h: 300, type: 'forme', axis: ax(.5, .5, .74, .5), fkind: k, fstyle: 'pieno', fglow: 0, stops: [S0(0, '#1c1c1c'), S0(.4, '#8a8a8a'), S0(1, '#f4f4f4')], fx: { grain: { on: false } } })),
-          segP('Resa', 'fstyle', [['pieno', 'Piena'], ['bordo', 'Bordo di luce'], ['velo', 'Velo']]), slider('Copie', 'fnum'), slider('Passo', 'fstep', { dep: () => D.fnum > 1 }), slider('Rotazione', 'frot', { unit: '°' }), slider('Scala copie', 'fscale', { unit: '%', dep: () => D.fnum > 1 }), ['fiore', 'stella'].includes(D.fkind) && slider(D.fkind === 'stella' ? 'Punte' : 'Petali', 'fpet'), slider('Bagliore', 'fglow'), slider('Sfocatura', 'fblur')),
-        tubi: () => sec('Tubi', segP('Percorso dei tubi', 'tkind', [['onda', 'Onda'], ['serpentina', 'Serpentina'], ['spirale', 'Spirale'], ['anelli', 'Anelli']]), slider('Numero', 'tn'), slider('Spessore', 'tw'), slider('Ampiezza', 'tamp'), slider('Sfalsamento', 'tshift'), slider('Colore interno', 'tbody'), slider('Volume', 'tshade')),
-        acqua: () => sec('Acqua', slider('Scintille', 'wspark'), slider('Grandezza', 'wsize'), slider('Riflesso cielo', 'wcol'), slider('Increspature', 'wrip')),
-        paesaggio: () => sec('Paesaggio', segP('Profilo', 'pkind', [['monti', 'Monti'], ['colline', 'Colline'], ['citta', 'Città']]), slider('Piani', 'pn'), slider('Altezza', 'ppeak'), slider('Asprezza', 'psharp'), slider('Foschia', 'phaze'), slider('Sole', 'psun'), slider('Orizzonte', 'phor')),
-        marmo: () => sec('Marmo', slider('Grandezza', 'msize'), slider('Vortice', 'mcomb'), slider('Movimento', 'mflow'), slider('Colori stesi', 'mban'), slider('Venature', 'mvein'), slider('Gocce', 'mdrop'), slider('Vuoto', 'mhole'), slider('Alone del vuoto', 'mhalo', { dep: () => D.mhole > 0 })),
-        cellule: () => sec('Cellule', slider('Grandezza', 'csize'), slider('Membrana', 'cedge'), slider('Irregolarità', 'cirr'), slider('Misure diverse', 'cvar'), slider('Colori diversi', 'cmix'), slider('Gruppi', 'cgrp'), slider('Volume', 'cvol')),
-        cosmo: () => sec('Cosmo', slider('Stelle', 'sdens'), slider('Grandezza', 'sbig'), slider('Nebulosa', 'sneb'), slider('Polveri scure', 'sdust'), slider('Dettaglio', 'sdet')),
-        rilievo: () => sec('Rilievo', slider('Grandezza', 'rsize'), slider('Altezza', 'rhigh'), slider('Dettaglio', 'rdet'), slider('Erosione', 'rero'), slider('Colore da quota', 'rtint')),
-        campo: () => sec('Reticolo', segP('Tipo di reticolo', 'lkind', [['griglia', 'Griglia'], ['raggi', 'Raggiera'], ['onde', 'Onde']]), slider('Linee', 'lnum'), slider('Curvatura', 'lcurv'), slider('Spessore', 'lthick', { step: .1 }), slider('Bagliore', 'lglow'), slider('Dissolvenza', 'lfade')),
-        conchiglia: () => sec('Nautilo', slider('Camere', 'hnum'), slider('Apertura', 'hopen'), slider('Curva dei setti', 'hcurv'), slider('Luce al centro', 'hlight'), slider('Trasparenza', 'hfill')),
+      isMesh() && sec(tr('Griglia'), el('div', { class: 'row' }, el('span', {}, tr('Colonne')), seg(tr('Colonne'), [2, 3, 4, 5].map(n => [n, n]), () => D.mc, v => { resizeMesh(v, D.mr); touch(); commit(); build(); })), el('div', { class: 'row' }, el('span', {}, tr('Righe|griglia')), seg(tr('Righe|griglia'), [2, 3, 4].map(n => [n, n]), () => D.mr, v => { resizeMesh(D.mc, v); touch(); commit(); build(); })), slider(tr('Fusione'), 'msoft'),
+        el('div', { class: 'btns' }, btn(tr('Raddrizza i nodi'), () => { const g = gridMesh(D.mc, D.mr, () => 0); D.mesh.forEach((m, i) => { m.x = g[i].x; m.y = g[i].y; }); touch(); commit(); }), btn(tr('Muovi i nodi'), () => { moveMesh(); touch(); commit(); }))),
+      T === 'punti' && (p() ? sec(tr('Punto selezionato'), P(tr('Lunghezza'), 'rx', 2, 200, pc), P(tr('Larghezza'), 'ry', 2, 200, pc), P(tr('Angolo'), 'a', -180, 180, { def: 0, get: v => ((v + 540) % 360) - 180, set: v => v, unit: '°' })) : null),
+      T === 'punti' && sec(tr('Sfondo'), el('div', { class: 'row' }, el('span', {}, tr('Colore')), chipBtn(tr('Colore di sfondo'), () => D.bg, h => D.bg = h), hexIn(tr('Codice HEX dello sfondo'), () => D.bg, h => D.bg = h)), slider(tr('Presenza'), 'bgAmt'), slider(tr('Fusione'), 'blend')),
+      axisType() && sec(tr('Sfumatura'),
+        seg(tr('Spazio colore'), [['oklab', 'OKLab', tr('Passaggi uniformi per l’occhio')], ['oklch', tr('Vivace'), tr('OKLCh: attraversa le tinte, senza grigi')], ['linear', tr('Luce'), tr('Luce lineare')], ['srgb', tr('Classico'), tr('Come i gradienti CSS e Photoshop')]], () => D.space, v => { D.space = v; touch(); commit(); }),
+        slider(tr('Morbidezza'), 'soft'), T === 'lineare' && slider(tr('Curvatura'), 'bow'),
+        slider(tr('Gradini'), 'steps'), slider(tr('Bordo gradini'), 'stepe', { dep: () => D.steps > 1 }),
+        onAxis() && slider(tr('Ripetizioni'), 'rep', { shows: true }),
+        onAxis() && swRow(tr('Specchio'), 'mirror'),
+        onAxis() && slider(tr('Stacco'), 'seam', { dep: () => (D.rep > 1 || T === 'conico') && !D.mirror }),
+        T === 'conico' && slider(tr('Torsione'), 'twist')),
+      { radiale: () => sec(tr('Radiale'), segP(tr('Forma del radiale'), 'rshape', [['cerchio', tr('Cerchio')], ['quadro', tr('Quadro')], ['rombo', tr('Rombo')], ['triangolo', tr('Triangolo')]]), slider(tr('Ellisse'), 'ratio', { unit: '%' }), slider(tr('Fuoco spostato'), 'focus', { dep: () => D.rshape === 'cerchio' })),
+        nastri: () => sec(tr('Nastri'), slider(tr('Fogli'), 'ncount'), slider(tr('Ondulazione'), 'nwave'), slider(tr('Bordo netto'), 'nedge'), slider(tr('Ombra'), 'nshade')),
+        sfera: () => sec(tr('Sfera'), slider(tr('Luce frontale'), 'slat'), slider(tr('Morbidezza'), 'ssoft'), slider(tr('Atmosfera'), 'satm'), slider(tr('Superficie'), 'ssurf')),
+        alone: () => sec(tr('Alone'), slider(tr('Vuoto'), 'hole'), slider(tr('Diffusione'), 'fall'), slider(tr('Raggi'), 'rays'), slider(tr('Densità raggi'), 'rfreq', { dep: () => D.rays > 0 }), slider(tr('Asimmetria'), 'asym')),
+        liquido: () => sec(tr('Liquido'), slider(tr('Riflessi'), 'lband', { step: .1 }), slider(tr('Rilievo'), 'lrel'), slider(tr('Lucentezza'), 'lgloss')),
+        filamenti: () => sec(tr('Filamenti'), slider(tr('Intreccio'), 'fden'), slider(tr('Bagliore'), 'fglow'), slider(tr('Dettaglio'), 'fdet')),
+        isole: () => sec(tr('Isole'), slider(tr('Contrasto'), 'iamp'), slider(tr('Pendenza'), 'itilt'), slider(tr('Frastagliatura'), 'idet'), slider(tr('Curve di livello'), 'iline')),
+        barre: () => sec(tr('Barre'), segP(tr('Profilo delle barre'), 'bprof', [['arco', tr('Arco')], ['onda', tr('Onda')], ['casuale', tr('Casuale')], ['scala', tr('Scala|barre')]]), slider(tr('Numero'), 'bn'), slider(tr('Sfalsamento'), 'boff'), slider(tr('Volume'), 'bshade'), slider(tr('Spazio'), 'bgap')),
+        nuvole: () => sec(tr('Nuvole'), slider(tr('Copertura'), 'nucov'), slider(tr('Nitidezza'), 'nudef'), slider(tr('Dettaglio'), 'nudet'), slider(tr('Vento'), 'nuwind'), slider(tr('Grandezza'), 'nusize')),
+        aurora: () => sec(tr('Aurora'), slider(tr('Tende'), 'aun'), slider(tr('Pieghe'), 'aufold'), slider(tr('Raggi'), 'auray'), slider(tr('Altezza'), 'auhigh')),
+        acquerello: () => sec(tr('Acquerello'), slider(tr('Stesure'), 'acn'), slider(tr('Copertura'), 'accov'), slider(tr('Bordo scuro'), 'acedge'), slider(tr('Fioriture'), 'acbloom'), slider(tr('Pigmento'), 'acpig'), slider(tr('Acqua'), 'acwet'), slider(tr('Granulazione'), 'acgran')),
+        forme: () => sec(tr('Forme'), tilesP('fkind', tr('Forma'), Object.fromEntries(Object.entries(FORME).map(([k, n]) => [k, tr(n)])), k => mk('', { w: 460, h: 300, type: 'forme', axis: ax(.5, .5, .74, .5), fkind: k, fstyle: 'pieno', fglow: 0, stops: [S0(0, '#1c1c1c'), S0(.4, '#8a8a8a'), S0(1, '#f4f4f4')], fx: { grain: { on: false } } })),
+          segP(tr('Resa'), 'fstyle', [['pieno', tr('Piena')], ['bordo', tr('Bordo di luce')], ['velo', tr('Velo')]]), slider(tr('Copie'), 'fnum'), slider(tr('Passo'), 'fstep', { dep: () => D.fnum > 1 }), slider(tr('Rotazione'), 'frot', { unit: '°' }), slider(tr('Scala copie'), 'fscale', { unit: '%', dep: () => D.fnum > 1 }), ['fiore', 'stella'].includes(D.fkind) && slider(D.fkind === 'stella' ? tr('Punte') : tr('Petali'), 'fpet'), slider(tr('Bagliore'), 'fglow'), slider(tr('Sfocatura'), 'fblur')),
+        tubi: () => sec(tr('Tubi'), segP(tr('Percorso dei tubi'), 'tkind', [['onda', tr('Onda')], ['serpentina', tr('Serpentina')], ['spirale', tr('Spirale')], ['anelli', tr('Anelli')]]), slider(tr('Numero'), 'tn'), slider(tr('Spessore'), 'tw'), slider(tr('Ampiezza'), 'tamp'), slider(tr('Sfalsamento'), 'tshift'), slider(tr('Colore interno'), 'tbody'), slider(tr('Volume'), 'tshade')),
+        acqua: () => sec(tr('Acqua'), slider(tr('Scintille'), 'wspark'), slider(tr('Grandezza'), 'wsize'), slider(tr('Riflesso cielo'), 'wcol'), slider(tr('Increspature'), 'wrip')),
+        paesaggio: () => sec(tr('Paesaggio'), segP(tr('Profilo'), 'pkind', [['monti', tr('Monti')], ['colline', tr('Colline')], ['citta', tr('Città')]]), slider(tr('Piani'), 'pn'), slider(tr('Altezza'), 'ppeak'), slider(tr('Asprezza'), 'psharp'), slider(tr('Foschia'), 'phaze'), slider(tr('Sole'), 'psun'), slider(tr('Orizzonte'), 'phor')),
+        marmo: () => sec(tr('Marmo'), slider(tr('Grandezza'), 'msize'), slider(tr('Vortice'), 'mcomb'), slider(tr('Movimento'), 'mflow'), slider(tr('Colori stesi'), 'mban'), slider(tr('Venature'), 'mvein'), slider(tr('Gocce'), 'mdrop'), slider(tr('Vuoto'), 'mhole'), slider(tr('Alone del vuoto'), 'mhalo', { dep: () => D.mhole > 0 })),
+        cellule: () => sec(tr('Cellule'), slider(tr('Grandezza'), 'csize'), slider(tr('Membrana'), 'cedge'), slider(tr('Irregolarità'), 'cirr'), slider(tr('Misure diverse'), 'cvar'), slider(tr('Colori diversi'), 'cmix'), slider(tr('Gruppi'), 'cgrp'), slider(tr('Volume'), 'cvol')),
+        cosmo: () => sec(tr('Cosmo'), slider(tr('Stelle'), 'sdens'), slider(tr('Grandezza'), 'sbig'), slider(tr('Nebulosa'), 'sneb'), slider(tr('Polveri scure'), 'sdust'), slider(tr('Dettaglio'), 'sdet')),
+        rilievo: () => sec(tr('Rilievo'), slider(tr('Grandezza'), 'rsize'), slider(tr('Altezza'), 'rhigh'), slider(tr('Dettaglio'), 'rdet'), slider(tr('Erosione'), 'rero'), slider(tr('Colore da quota'), 'rtint')),
+        campo: () => sec(tr('Reticolo'), segP(tr('Tipo di reticolo'), 'lkind', [['griglia', tr('Griglia')], ['raggi', tr('Raggiera')], ['onde', tr('Onde')]]), slider(tr('Linee'), 'lnum'), slider(tr('Curvatura'), 'lcurv'), slider(tr('Spessore'), 'lthick', { step: .1 }), slider(tr('Bagliore'), 'lglow'), slider(tr('Dissolvenza'), 'lfade')),
+        conchiglia: () => sec(tr('Nautilo'), slider(tr('Camere'), 'hnum'), slider(tr('Apertura'), 'hopen'), slider(tr('Curva dei setti'), 'hcurv'), slider(tr('Luce al centro'), 'hlight'), slider(tr('Trasparenza'), 'hfill')),
       }[T]?.(),
-      ['seta', 'velo'].includes(T) && sec(T === 'seta' ? 'Seta' : 'Fasci',
-        T === 'seta' && [slider('Pieghe', 'fold'), slider('Lucentezza', 'sheen')],
-        T === 'velo' && [slider('Densità', 'vfreq', { step: .1 }), slider('Contrasto', 'vamp'), slider('Bordo netto', 'vsharp'), slider('Ventaglio', 'vconv')]),
-      sec(['Forma', el('button', { class: 'txt', title: 'Stessi valori, altro disegno', onclick: () => { D.seed = Math.floor(rnd(9999)); touch(); commit(); } }, 'Altro disegno')],
-        slider('Deformazione', 'warp'), w('Ampiezza', 'wscale'), w('Dettaglio', 'detail'), w('Stiramento', 'stretch'), w('Direzione', 'sang', { unit: '°' }), slider('Vortice', 'swirl')),
-      sec('Regolazioni', slider('Luminosità', 'bright'), slider('Contrasto', 'contrast'), slider('Saturazione', 'sat'), slider('Tinta', 'hue', { unit: '°' })),
+      ['seta', 'velo'].includes(T) && sec(T === 'seta' ? tr('Seta') : tr('Fasci'),
+        T === 'seta' && [slider(tr('Pieghe'), 'fold'), slider(tr('Lucentezza'), 'sheen')],
+        T === 'velo' && [slider(tr('Densità'), 'vfreq', { step: .1 }), slider(tr('Contrasto'), 'vamp'), slider(tr('Bordo netto'), 'vsharp'), slider(tr('Ventaglio'), 'vconv')]),
+      sec([tr('Forma'), el('button', { class: 'txt', title: tr('Stessi valori, altro disegno'), onclick: () => { D.seed = Math.floor(rnd(9999)); touch(); commit(); } }, tr('Altro disegno'))],
+        slider(tr('Deformazione'), 'warp'), w(tr('Ampiezza'), 'wscale'), w(tr('Dettaglio'), 'detail'), w(tr('Stiramento'), 'stretch'), w(tr('Direzione'), 'sang', { unit: '°' }), slider(tr('Vortice'), 'swirl')),
+      sec(tr('Regolazioni'), slider(tr('Luminosità'), 'bright'), slider(tr('Contrasto'), 'contrast'), slider(tr('Saturazione'), 'sat'), slider(tr('Tinta'), 'hue', { unit: '°' })),
     ].flat();
   },
   texture() {
     const F = [
-      'Superficie',
-      ['grain', 'Grana', () => [segP('Fusione della grana', 'fx.grain.mode', [['naturale', 'Film'], ['overlay', 'Overlay'], ['soft', 'Soft'], ['mult', 'Scura'], ['screen', 'Chiara']]), slider('Intensità', 'fx.grain.amt'), slider('Dimensione', 'fx.grain.size', { step: .1 }), slider('Colore', 'fx.grain.chroma'), slider('Irregolarità', 'fx.grain.clump'), slider('Ombre / luci', 'fx.grain.tone')]],
-      ['disp', 'Dispersione', () => [slider('Intensità', 'fx.disp.amt'), slider('Dimensione', 'fx.disp.size', { step: .1 }), el('p', { class: 'note' }, 'Sgrana i passaggi di colore invece di sovrapporsi.')]],
-      ['paper', 'Carta e materiali', () => [paperTiles(), slider('Intensità', 'fx.paper.amt'), slider('Scala', 'fx.paper.scale', { unit: '%' }), slider('Rotazione', 'fx.paper.rot', { unit: '°' }), slider('Luce da', 'fx.paper.light', { unit: '°' }), slider('Assorbimento', 'fx.paper.absorb'), slider('Fibre', 'fx.paper.fiber'), colRow('Tinta carta', 'fx.paper.tint')]],
-      ['mat', 'Metallo e plastica', () => [fxTiles('mat', 'Materiale', { cromo: 'Cromo', spazzolato: 'Satinato', martellato: 'Battuto', stagnola: 'Stagnola', fuso: 'Colata', ondulato: 'Lamelle', vinile: 'Vinile', pellicola: 'Pellicola', bolle: 'Pluriball', trapunta: 'Trapunta', silicone: 'Silicone', perla: 'Madreperla' }, k => demo({ mat: { on: true, kind: k, col: 25, tint: MET.includes(k) ? '#dfe3e8' : '#d2d2d2', size: { cromo: 420, silicone: 520, perla: 620, bolle: 900, trapunta: 700, martellato: 800 }[k] || 560, det: 30 } })),
-        slider('Intensità', 'fx.mat.amt'), slider('Scala', 'fx.mat.size'), slider('Rilievo', 'fx.mat.rel'), slider('Lucidità', 'fx.mat.gloss'), slider('Dettaglio', 'fx.mat.det'), slider('Dal gradiente', 'fx.mat.col', { unit: '%' }), colRow('Materiale', 'fx.mat.tint'),
-        el('div', { class: 'btns' }, TINTE.map(([n, c]) => btn(n, () => { Object.assign(D.fx.mat, { tint: c, col: Math.min(D.fx.mat.col, 20) }); touch(); commit(); }))),
-        slider('Olografico', 'fx.mat.holo'), slider('Deforma', 'fx.mat.refl'), slider('Luce da', 'fx.mat.light', { unit: '°' }), slider('Rotazione', 'fx.mat.rot', { unit: '°' }), D.anim.on && swRow('Si muove con l’animazione', 'fx.mat.move')]],
-      ['dust', 'Polvere e graffi', () => [slider('Polvere', 'fx.dust.amt'), slider('Graffi', 'fx.dust.scratch'), slider('Dimensione', 'fx.dust.size', { unit: '%' }), swRow('Scura', 'fx.dust.dark')]],
-      ['collage', 'Collage', () => [segP('Disposizione delle carte', 'fx.collage.kind', [['fascia', 'Fascia'], ['riquadri', 'Riquadri'], ['mosaico', 'Mosaico']]), segP('Altre disposizioni', 'fx.collage.kind', [['dischi', 'Dischi'], ['cornice', 'Cornice']]), slider('Quanta carta', 'fx.collage.amt'),
-        ['mosaico', 'dischi'].includes(D.fx.collage.kind) ? [slider('Misura', 'fx.collage.size'), slider('Disordine', 'fx.collage.irr')] : slider('Posizione', 'fx.collage.pos'),
-        colRow('Carta 1', 'fx.collage.a'), !['fascia', 'cornice'].includes(D.fx.collage.kind) && [colRow('Carta 2', 'fx.collage.b'), D.fx.collage.kind !== 'riquadri' && colRow('Carta 3', 'fx.collage.c')],
-        slider('Pezzi spostati', 'fx.collage.shift'), slider('Taglio a mano', 'fx.collage.cut'), swRow('In orizzontale', 'fx.collage.horiz'), swRow('Inverti', 'fx.collage.inv')]],
-      ['segni', 'Quadretti e segni', () => [segP('Disegno', 'fx.segni.kind', [['quadretti', 'Quadretti'], ['millimetrata', 'Millimetrata'], ['righe', 'Righe']]), segP('Altri disegni', 'fx.segni.kind', [['puntini', 'Puntini'], ['tessuto', 'Trama'], ['crocini', 'Crocini']]), slider('Passo', 'fx.segni.cell'), slider('Spessore', 'fx.segni.thick', { step: .1 }), slider('Intensità', 'fx.segni.amt'), colRow('Inchiostro', 'fx.segni.ink'),
-        D.fx.collage.on && el('div', { class: 'row' }, el('span', {}, 'Dove'), segP('Dove disegnare', 'fx.segni.dove', [['tutto', 'Tutto'], ['carte', 'Carte'], ['gradiente', 'Resto']]))]],
-      ['tono', 'Bicromia', () => [slider('Intensità', 'fx.tono.amt'), slider('Contrasto', 'fx.tono.contrast', { unit: '%' }), colRow('Scuri', 'fx.tono.ink'), colRow('Chiari', 'fx.tono.pap'), el('p', { class: 'note' }, 'Riduce tutto a due inchiostri. Sulle foto dà subito un’aria da stampa d’archivio.')]],
-      'Vetro e luce',
-      ['glass', 'Vetro', () => [fxTiles('glass', 'Tipo di vetro', { canne: 'Cannettato', onda: 'Onda', quadri: 'Quadri', zigzag: 'Zigzag', cerchi: 'Cerchi', raggi: 'Raggi', schegge: 'Schegge', martellato: 'Mosso', tessere: 'Tessere' }, k => demo({ glass: { on: true, kind: k, size: { tessere: 300, schegge: 330, martellato: 420, raggi: 330, onda: 260 }[k] || 200, refr: 50, hi: 40 } })),
-        !['onda', 'martellato', 'schegge', 'tessere'].includes(D.fx.glass.kind) && segP('Profilo del vetro', 'fx.glass.prof', [['lente', 'Lente'], ['prisma', 'Prisma'], ['lastre', 'Lastre']]),
-        slider('Larghezza', 'fx.glass.size'), slider('Rifrazione', 'fx.glass.refr'), slider('Angolo', 'fx.glass.ang', { unit: '°' }), slider('Riflesso', 'fx.glass.hi'),
-        !['onda', 'martellato', 'schegge', 'tessere'].includes(D.fx.glass.kind) && slider('Ondulazione', 'fx.glass.wave'), slider('Satinatura', 'fx.glass.frost'), slider('Frangia', 'fx.glass.fringe')]],
-      ['liquid', 'Vetro liquido', () => { const q = D.fx.liquid.kind, n = !['griglia', 'bordo'].includes(q); return [fxTiles('liquid', 'Forma del vetro', { capsula: 'Capsule', lente: 'Lente', tessera: 'Tessera', gocce: 'Gocce', griglia: 'Griglia', bordo: 'Cornice', anello: 'Anello' }, k => demo({ segni: { on: k !== 'griglia', cell: 90, ink: '#101010' }, liquid: { on: true, kind: k, size: { griglia: 190, gocce: 420 }[k] || 440, num: { gocce: 4, capsula: 2 }[k] || 1, round: 50, refr: 70, hi: 100 } })),
-        q !== 'bordo' && slider('Grandezza', 'fx.liquid.size'), q !== 'bordo' && q !== 'gocce' && slider('Proporzione', 'fx.liquid.asp', { unit: '%' }), n && slider('Quanti', 'fx.liquid.num'), slider(q === 'bordo' ? 'Margine' : 'Distanza', 'fx.liquid.gap', { dep: () => !n || D.fx.liquid.num > 1 }), q !== 'bordo' && slider('Disordine', 'fx.liquid.irr'), ['tessera', 'griglia', 'bordo'].includes(q) && slider('Angoli', 'fx.liquid.round'), q !== 'bordo' && slider('Rotazione', 'fx.liquid.ang', { unit: '°' }),
-        slider('Bordo', 'fx.liquid.edge'), slider('Rifrazione', 'fx.liquid.refr'), slider('Arcobaleno', 'fx.liquid.disp'), q !== 'bordo' && slider('Ingrandimento', 'fx.liquid.zoom'), slider('Satinatura', 'fx.liquid.blur'), slider('Riflessi', 'fx.liquid.hi'), slider('Ombra', 'fx.liquid.shadow'), slider('Tinta', 'fx.liquid.tamt'), colRow('Colore vetro', 'fx.liquid.tint'),
-        q !== 'bordo' && el('p', { class: 'note' }, 'Trascina il vetro direttamente sull’immagine.')]; }],
-      ['smear', 'Scia', () => [segP('Direzione della scia', 'fx.smear.radial', [[false, 'Lineare'], [true, 'Radiale']]), slider('Intensità', 'fx.smear.amt'), slider('Passo', 'fx.smear.size'), slider('Finezza', 'fx.smear.fine'), slider('Angolo', 'fx.smear.ang', { unit: '°', dep: () => !D.fx.smear.radial })]],
-      ['iride', 'Iridescenza', () => [slider('Intensità', 'fx.iride.amt'), slider('Bande', 'fx.iride.bands', { step: .1 }), slider('Scala', 'fx.iride.scale', { unit: '%' })]],
-      ['leak', 'Infiltrazione di luce', () => [slider('Intensità', 'fx.leak.amt'), slider('Ampiezza', 'fx.leak.size'), slider('Da', 'fx.leak.ang', { unit: '°' }), colRow('Colore', 'fx.leak.col')]],
-      ['aberr', 'Aberrazione cromatica', () => [slider('Intensità', 'fx.aberr.amt')]],
-      ['vig', 'Vignettatura', () => [slider('Intensità', 'fx.vig.amt'), slider('Ampiezza', 'fx.vig.size'), slider('Morbidezza', 'fx.vig.soft')]],
-      'Pixel e stampa',
-      ['pixel', 'Pixel', () => [fxTiles('pixel', 'Forma dei pixel', { quadri: 'Quadri', tondi: 'Tondi', rombi: 'Rombi', esagoni: 'Esagoni', triangoli: 'Triangoli', mattoni: 'Mattoni', bolle: 'Bolle' }, k => demo({ pixel: { on: true, kind: k, size: 170, asp: k === 'mattoni' ? 220 : 100, gap: k === 'quadri' || k === 'bolle' ? 0 : 12, bev: k === 'bolle' ? 80 : 0 } })),
-        slider('Dimensione', 'fx.pixel.size'), slider('Proporzione', 'fx.pixel.asp', { unit: '%' }), slider('Spazio', 'fx.pixel.gap'), slider('Misura da luce', 'fx.pixel.light'), slider('Suddivisione', 'fx.pixel.split', { dep: () => !['esagoni', 'mattoni', 'bolle'].includes(D.fx.pixel.kind) }), slider('Dispersione', 'fx.pixel.jit'), slider('Rilievo', 'fx.pixel.bev'), slider('Variazione', 'fx.pixel.flick'), colRow('Fondo', 'fx.pixel.bg')]],
-      ['glyph', 'Caratteri', () => [segP('Serie di caratteri', 'fx.glyph.kind', [['ascii', 'ASCII'], ['numeri', 'Numeri'], ['segni', 'Segni'], ['linee', 'Linee']]), slider('Dimensione', 'fx.glyph.cell'), slider('Contrasto', 'fx.glyph.contrast', { unit: '%' }), slider('Colore sotto', 'fx.glyph.fill'), swRow('Un solo colore', 'fx.glyph.mono'), D.fx.glyph.mono && colRow('Caratteri', 'fx.glyph.ink'), colRow('Fondo', 'fx.glyph.bg')]],
-      ['half', 'Retino di stampa', () => [segP('Tipo di retino', 'fx.half.kind', [['reticolo', 'Trama'], ['punti', 'Punti'], ['linee', 'Linee'], ['cmyk', 'CMYK']]), segP('Altri retini', 'fx.half.kind', [['onde', 'Onde'], ['cerchi', 'Cerchi'], ['incrocio', 'Incrocio']]), slider('Passo', 'fx.half.cell', { step: .5 }), slider('Angolo', 'fx.half.ang', { unit: '°' }), slider('Contrasto', 'fx.half.contrast', { unit: '%' }), slider('Opacità', 'fx.half.amt', { unit: '%' }),
-        !['reticolo', 'cmyk'].includes(D.fx.half.kind) && [swRow('Due colori', 'fx.half.mono'), D.fx.half.mono && [colRow('Inchiostro', 'fx.half.ink'), colRow('Carta', 'fx.half.pap')]]]],
-      ['dither', 'Dithering', () => [segP('Motivo', 'fx.dither.kind', [['bayer', 'Ordinato'], ['punti', 'Punti'], ['linee', 'Linee'], ['rumore', 'Rumore']]), slider('Pixel', 'fx.dither.cell', { step: .5 }), slider('Livelli', 'fx.dither.levels'), swRow('Due colori', 'fx.dither.mono'), D.fx.dither.mono && [colRow('Scuri', 'fx.dither.ink'), colRow('Chiari', 'fx.dither.pap')]]],
-      ['screen', 'Schermo', () => [segP('Tipo di schermo', 'fx.screen.kind', [['righe', 'Righe'], ['rgb', 'LCD'], ['mosaico', 'Mosaico']]), slider('Passo', 'fx.screen.cell', { step: .5 }), slider('Intensità', 'fx.screen.amt')]],
+      tr('Superficie'),
+      ['grain', tr('Grana|effetto'), () => [segP(tr('Fusione della grana'), 'fx.grain.mode', [['naturale', tr('Film')], ['overlay', tr('Overlay')], ['soft', tr('Soft')], ['mult', tr('Scura')], ['screen', tr('Chiara')]]), slider(tr('Intensità'), 'fx.grain.amt'), slider(tr('Dimensione'), 'fx.grain.size', { step: .1 }), slider(tr('Colore'), 'fx.grain.chroma'), slider(tr('Irregolarità'), 'fx.grain.clump'), slider(tr('Ombre / luci'), 'fx.grain.tone')]],
+      ['disp', tr('Dispersione'), () => [slider(tr('Intensità'), 'fx.disp.amt'), slider(tr('Dimensione'), 'fx.disp.size', { step: .1 }), el('p', { class: 'note' }, tr('Sgrana i passaggi di colore invece di sovrapporsi.'))]],
+      ['paper', tr('Carta e materiali'), () => [paperTiles(), slider(tr('Intensità'), 'fx.paper.amt'), slider(tr('Scala'), 'fx.paper.scale', { unit: '%' }), slider(tr('Rotazione'), 'fx.paper.rot', { unit: '°' }), slider(tr('Luce da'), 'fx.paper.light', { unit: '°' }), slider(tr('Assorbimento'), 'fx.paper.absorb'), slider(tr('Fibre'), 'fx.paper.fiber'), colRow(tr('Tinta carta'), 'fx.paper.tint')]],
+      ['mat', tr('Metallo e plastica'), () => [fxTiles('mat', tr('Materiale'), { cromo: tr('Cromo'), spazzolato: tr('Satinato'), martellato: tr('Battuto'), stagnola: tr('Stagnola'), fuso: tr('Colata'), ondulato: tr('Lamelle'), vinile: tr('Vinile'), pellicola: tr('Pellicola'), bolle: tr('Pluriball'), trapunta: tr('Trapunta'), silicone: tr('Silicone'), perla: tr('Madreperla') }, k => demo({ mat: { on: true, kind: k, col: 25, tint: MET.includes(k) ? '#dfe3e8' : '#d2d2d2', size: { cromo: 420, silicone: 520, perla: 620, bolle: 900, trapunta: 700, martellato: 800 }[k] || 560, det: 30 } })),
+        slider(tr('Intensità'), 'fx.mat.amt'), slider(tr('Scala'), 'fx.mat.size'), slider(tr('Rilievo'), 'fx.mat.rel'), slider(tr('Lucidità'), 'fx.mat.gloss'), slider(tr('Dettaglio'), 'fx.mat.det'), slider(tr('Dal gradiente'), 'fx.mat.col', { unit: '%' }), colRow(tr('Materiale'), 'fx.mat.tint'),
+        el('div', { class: 'btns' }, TINTE.map(([n, c]) => btn(tr(n), () => { Object.assign(D.fx.mat, { tint: c, col: Math.min(D.fx.mat.col, 20) }); touch(); commit(); }))),
+        slider(tr('Olografico'), 'fx.mat.holo'), slider(tr('Deforma'), 'fx.mat.refl'), slider(tr('Luce da'), 'fx.mat.light', { unit: '°' }), slider(tr('Rotazione'), 'fx.mat.rot', { unit: '°' }), D.anim.on && swRow(tr('Si muove con l’animazione'), 'fx.mat.move')]],
+      ['dust', tr('Polvere e graffi'), () => [slider(tr('Polvere'), 'fx.dust.amt'), slider(tr('Graffi'), 'fx.dust.scratch'), slider(tr('Dimensione'), 'fx.dust.size', { unit: '%' }), swRow(tr('Scura'), 'fx.dust.dark')]],
+      ['collage', tr('Collage'), () => [segP(tr('Disposizione delle carte'), 'fx.collage.kind', [['fascia', tr('Fascia')], ['riquadri', tr('Riquadri')], ['mosaico', tr('Mosaico')]]), segP(tr('Altre disposizioni'), 'fx.collage.kind', [['dischi', tr('Dischi')], ['cornice', tr('Cornice')]]), slider(tr('Quanta carta'), 'fx.collage.amt'),
+        ['mosaico', 'dischi'].includes(D.fx.collage.kind) ? [slider(tr('Misura'), 'fx.collage.size'), slider(tr('Disordine'), 'fx.collage.irr')] : slider(tr('Posizione'), 'fx.collage.pos'),
+        colRow(tr('Carta 1'), 'fx.collage.a'), !['fascia', 'cornice'].includes(D.fx.collage.kind) && [colRow(tr('Carta 2'), 'fx.collage.b'), D.fx.collage.kind !== 'riquadri' && colRow(tr('Carta 3'), 'fx.collage.c')],
+        slider(tr('Pezzi spostati'), 'fx.collage.shift'), slider(tr('Taglio a mano'), 'fx.collage.cut'), swRow(tr('In orizzontale'), 'fx.collage.horiz'), swRow(tr('Inverti'), 'fx.collage.inv')]],
+      ['segni', tr('Quadretti e segni'), () => [segP(tr('Disegno'), 'fx.segni.kind', [['quadretti', tr('Quadretti')], ['millimetrata', tr('Millimetrata')], ['righe', tr('Righe')]]), segP(tr('Altri disegni'), 'fx.segni.kind', [['puntini', tr('Puntini')], ['tessuto', tr('Trama')], ['crocini', tr('Crocini')]]), slider(tr('Passo'), 'fx.segni.cell'), slider(tr('Spessore'), 'fx.segni.thick', { step: .1 }), slider(tr('Intensità'), 'fx.segni.amt'), colRow(tr('Inchiostro'), 'fx.segni.ink'),
+        D.fx.collage.on && el('div', { class: 'row' }, el('span', {}, tr('Dove')), segP(tr('Dove disegnare'), 'fx.segni.dove', [['tutto', tr('Tutto')], ['carte', tr('Carte')], ['gradiente', tr('Resto')]]))]],
+      ['tono', tr('Bicromia'), () => [slider(tr('Intensità'), 'fx.tono.amt'), slider(tr('Contrasto'), 'fx.tono.contrast', { unit: '%' }), colRow(tr('Scuri'), 'fx.tono.ink'), colRow(tr('Chiari'), 'fx.tono.pap'), el('p', { class: 'note' }, tr('Riduce tutto a due inchiostri. Sulle foto dà subito un’aria da stampa d’archivio.'))]],
+      tr('Vetro e luce'),
+      ['glass', tr('Vetro'), () => [fxTiles('glass', tr('Tipo di vetro'), { canne: tr('Cannettato'), onda: tr('Onda'), quadri: tr('Quadri'), zigzag: tr('Zigzag'), cerchi: tr('Cerchi'), raggi: tr('Raggi'), schegge: tr('Schegge'), martellato: tr('Mosso'), tessere: tr('Tessere') }, k => demo({ glass: { on: true, kind: k, size: { tessere: 300, schegge: 330, martellato: 420, raggi: 330, onda: 260 }[k] || 200, refr: 50, hi: 40 } })),
+        !['onda', 'martellato', 'schegge', 'tessere'].includes(D.fx.glass.kind) && segP(tr('Profilo del vetro'), 'fx.glass.prof', [['lente', tr('Lente')], ['prisma', tr('Prisma')], ['lastre', tr('Lastre')]]),
+        slider(tr('Larghezza'), 'fx.glass.size'), slider(tr('Rifrazione'), 'fx.glass.refr'), slider(tr('Angolo'), 'fx.glass.ang', { unit: '°' }), slider(tr('Riflesso'), 'fx.glass.hi'),
+        !['onda', 'martellato', 'schegge', 'tessere'].includes(D.fx.glass.kind) && slider(tr('Ondulazione'), 'fx.glass.wave'), slider(tr('Satinatura'), 'fx.glass.frost'), slider(tr('Frangia'), 'fx.glass.fringe')]],
+      ['liquid', tr('Vetro liquido'), () => { const q = D.fx.liquid.kind, n = !['griglia', 'bordo'].includes(q); return [fxTiles('liquid', tr('Forma del vetro'), { capsula: tr('Capsule'), lente: tr('Lente'), tessera: tr('Tessera'), gocce: tr('Gocce'), griglia: tr('Griglia'), bordo: tr('Cornice'), anello: tr('Anello') }, k => demo({ segni: { on: k !== 'griglia', cell: 90, ink: '#101010' }, liquid: { on: true, kind: k, size: { griglia: 190, gocce: 420 }[k] || 440, num: { gocce: 4, capsula: 2 }[k] || 1, round: 50, refr: 70, hi: 100 } })),
+        q !== 'bordo' && slider(tr('Grandezza'), 'fx.liquid.size'), q !== 'bordo' && q !== 'gocce' && slider(tr('Proporzione'), 'fx.liquid.asp', { unit: '%' }), n && slider(tr('Quanti'), 'fx.liquid.num'), slider(q === 'bordo' ? tr('Margine') : tr('Distanza'), 'fx.liquid.gap', { dep: () => !n || D.fx.liquid.num > 1 }), q !== 'bordo' && slider(tr('Disordine'), 'fx.liquid.irr'), ['tessera', 'griglia', 'bordo'].includes(q) && slider(tr('Angoli'), 'fx.liquid.round'), q !== 'bordo' && slider(tr('Rotazione'), 'fx.liquid.ang', { unit: '°' }),
+        slider(tr('Bordo'), 'fx.liquid.edge'), slider(tr('Rifrazione'), 'fx.liquid.refr'), slider(tr('Arcobaleno'), 'fx.liquid.disp'), q !== 'bordo' && slider(tr('Ingrandimento'), 'fx.liquid.zoom'), slider(tr('Satinatura'), 'fx.liquid.blur'), slider(tr('Riflessi'), 'fx.liquid.hi'), slider(tr('Ombra'), 'fx.liquid.shadow'), slider(tr('Tinta|vetro'), 'fx.liquid.tamt'), colRow(tr('Colore vetro'), 'fx.liquid.tint'),
+        q !== 'bordo' && el('p', { class: 'note' }, tr('Trascina il vetro direttamente sull’immagine.'))]; }],
+      ['smear', tr('Scia'), () => [segP(tr('Direzione della scia'), 'fx.smear.radial', [[false, tr('Lineare')], [true, tr('Radiale')]]), slider(tr('Intensità'), 'fx.smear.amt'), slider(tr('Passo'), 'fx.smear.size'), slider(tr('Finezza'), 'fx.smear.fine'), slider(tr('Angolo'), 'fx.smear.ang', { unit: '°', dep: () => !D.fx.smear.radial })]],
+      ['iride', tr('Iridescenza'), () => [slider(tr('Intensità'), 'fx.iride.amt'), slider(tr('Bande'), 'fx.iride.bands', { step: .1 }), slider(tr('Scala'), 'fx.iride.scale', { unit: '%' })]],
+      ['leak', tr('Infiltrazione di luce'), () => [slider(tr('Intensità'), 'fx.leak.amt'), slider(tr('Ampiezza'), 'fx.leak.size'), slider(tr('Luce da'), 'fx.leak.ang', { unit: '°' }), colRow(tr('Colore'), 'fx.leak.col')]],
+      ['aberr', tr('Aberrazione cromatica'), () => [slider(tr('Intensità'), 'fx.aberr.amt')]],
+      ['vig', tr('Vignettatura'), () => [slider(tr('Intensità'), 'fx.vig.amt'), slider(tr('Ampiezza'), 'fx.vig.size'), slider(tr('Morbidezza'), 'fx.vig.soft')]],
+      tr('Pixel e stampa'),
+      ['pixel', tr('Pixel'), () => [fxTiles('pixel', tr('Forma dei pixel'), { quadri: tr('Quadri'), tondi: tr('Tondi'), rombi: tr('Rombi'), esagoni: tr('Esagoni'), triangoli: tr('Triangoli'), mattoni: tr('Mattoni'), bolle: tr('Bolle') }, k => demo({ pixel: { on: true, kind: k, size: 170, asp: k === 'mattoni' ? 220 : 100, gap: k === 'quadri' || k === 'bolle' ? 0 : 12, bev: k === 'bolle' ? 80 : 0 } })),
+        slider(tr('Dimensione'), 'fx.pixel.size'), slider(tr('Proporzione'), 'fx.pixel.asp', { unit: '%' }), slider(tr('Spazio'), 'fx.pixel.gap'), slider(tr('Misura da luce'), 'fx.pixel.light'), slider(tr('Suddivisione'), 'fx.pixel.split', { dep: () => !['esagoni', 'mattoni', 'bolle'].includes(D.fx.pixel.kind) }), slider(tr('Dispersione'), 'fx.pixel.jit'), slider(tr('Rilievo'), 'fx.pixel.bev'), slider(tr('Variazione'), 'fx.pixel.flick'), colRow(tr('Fondo'), 'fx.pixel.bg')]],
+      ['glyph', tr('Caratteri'), () => [segP(tr('Serie di caratteri'), 'fx.glyph.kind', [['ascii', 'ASCII'], ['numeri', tr('Numeri')], ['segni', tr('Segni')], ['linee', tr('Linee')]]), slider(tr('Dimensione'), 'fx.glyph.cell'), slider(tr('Contrasto'), 'fx.glyph.contrast', { unit: '%' }), slider(tr('Colore sotto'), 'fx.glyph.fill'), swRow(tr('Un solo colore'), 'fx.glyph.mono'), D.fx.glyph.mono && colRow(tr('Caratteri'), 'fx.glyph.ink'), colRow(tr('Fondo'), 'fx.glyph.bg')]],
+      ['half', tr('Retino di stampa'), () => [segP(tr('Tipo di retino'), 'fx.half.kind', [['reticolo', tr('Trama')], ['punti', tr('Punti|retino')], ['linee', tr('Linee')], ['cmyk', 'CMYK']]), segP(tr('Altri retini'), 'fx.half.kind', [['onde', tr('Onde')], ['cerchi', tr('Cerchi')], ['incrocio', tr('Incrocio')]]), slider(tr('Passo'), 'fx.half.cell', { step: .5 }), slider(tr('Angolo'), 'fx.half.ang', { unit: '°' }), slider(tr('Contrasto'), 'fx.half.contrast', { unit: '%' }), slider(tr('Opacità'), 'fx.half.amt', { unit: '%' }),
+        !['reticolo', 'cmyk'].includes(D.fx.half.kind) && [swRow(tr('Due colori'), 'fx.half.mono'), D.fx.half.mono && [colRow(tr('Inchiostro'), 'fx.half.ink'), colRow(tr('Carta'), 'fx.half.pap')]]]],
+      ['dither', tr('Dithering'), () => [segP(tr('Motivo'), 'fx.dither.kind', [['bayer', tr('Ordinato')], ['punti', tr('Punti|retino')], ['linee', tr('Linee')], ['rumore', tr('Rumore')]]), slider(tr('Pixel'), 'fx.dither.cell', { step: .5 }), slider(tr('Livelli'), 'fx.dither.levels'), swRow(tr('Due colori'), 'fx.dither.mono'), D.fx.dither.mono && [colRow(tr('Scuri'), 'fx.dither.ink'), colRow(tr('Chiari'), 'fx.dither.pap')]]],
+      ['screen', tr('Schermo'), () => [segP(tr('Tipo di schermo'), 'fx.screen.kind', [['righe', tr('Righe')], ['rgb', 'LCD'], ['mosaico', tr('Mosaico')]]), slider(tr('Passo'), 'fx.screen.cell', { step: .5 }), slider(tr('Intensità'), 'fx.screen.amt')]],
     ];
     return F.map(f0 => { if (typeof f0 === 'string') return el('h3', { class: 'grp' }, f0); const [k, n, body] = f0, f = D.fx[k], vis = !!catalog || (fxOpen.get(k) ?? f.on), tog = v => { fxOpen.set(k, v || vis); f.on = v; touch(); commit(); build(); };
       const t = el('button', { class: 'ft', 'aria-expanded': vis, onclick: () => { fxOpen.set(k, !vis); build(); } }, svg('m6.500 4.500 4.500 4.500-4.500 4.500'), n);
-      return el('section', { class: 'fx' + (f.on ? ' on' : '') }, el('h2', {}, (catalog?.push({ fx: k, label: n }), t), sw('Attiva ' + n, () => D.fx[k].on, tog)), vis && el('div', { class: 'body' }, body())); });
+      return el('section', { class: 'fx' + (f.on ? ' on' : '') }, el('h2', {}, (catalog?.push({ fx: k, label: n }), t), sw(tr('Attiva {0}', n), () => D.fx[k].on, tog)), vis && el('div', { class: 'body' }, body())); });
   },
   movimento() {
     const a = D.anim, turn = axisType() && !NOSPIN.includes(D.type), one = v => Object.assign(D.anim, v);
     return [
-      sec('Animazione', (() => { const b = btn('', () => setPlay(!playing)); b.classList.add('main'); const u = () => b.textContent = playing ? 'Ferma' : 'Riproduci'; binds.push(u); u(); return b; })(),
-        el('p', { class: 'note' }, 'Il ciclo si chiude senza stacchi: l’ultimo fotogramma si riattacca al primo. Mentre va puoi continuare a cambiare colori e texture.')),
-      sec('Carattere', el('div', { class: 'btns', style: 'margin-top:2px' }, MOTI.map(([n, v]) => btn(n, () => { one({ cyc: 1, flow: 0, spin: 0, ...v }); touch(); commit(); if (!playing) setPlay(true); })))),
-      sec('Movimento', slider('Durata ciclo', 'anim.dur', { step: .5, unit: ' s', shows: true }), slider('Deformazione', 'anim.amt', { shows: true }), slider(axisType() ? 'Deriva' : isMesh() ? 'Orbita dei nodi' : 'Orbita dei punti', 'anim.orbit', { shows: true }), slider('Giri per ciclo', 'anim.cyc', { shows: true }),
-        axisType() && slider('Flusso colori', 'anim.flow', { shows: true }), turn && slider('Rotazione', 'anim.spin', { shows: true })),
-      D.fx.grain.on && sec('Grana', swRow('Grana viva', 'anim.grain'), a.grain && slider('Frequenza', 'anim.gfps', { unit: ' /s', shows: true }), el('p', { class: 'note' }, a.grain ? 'La grana cambia a ogni scatto, come una pellicola. Pesa di più nei video.' : 'La grana resta ferma mentre il colore si muove.')),
+      sec(tr('Animazione'), (() => { const b = btn('', () => setPlay(!playing)); b.classList.add('main'); const u = () => b.textContent = playing ? tr('Ferma') : tr('Riproduci'); binds.push(u); u(); return b; })(),
+        el('p', { class: 'note' }, tr('Il ciclo si chiude senza stacchi: l’ultimo fotogramma si riattacca al primo. Mentre va puoi continuare a cambiare colori e texture.'))),
+      sec(tr('Carattere'), el('div', { class: 'btns', style: 'margin-top:2px' }, MOTI.map(([n, v]) => btn(tr(n), () => { one({ cyc: 1, flow: 0, spin: 0, ...v }); touch(); commit(); if (!playing) setPlay(true); })))),
+      sec(tr('Movimento'), slider(tr('Durata ciclo'), 'anim.dur', { step: .5, unit: ' s', shows: true }), slider(tr('Deformazione'), 'anim.amt', { shows: true }), slider(axisType() ? tr('Deriva') : isMesh() ? tr('Orbita dei nodi') : tr('Orbita dei punti'), 'anim.orbit', { shows: true }), slider(tr('Giri per ciclo'), 'anim.cyc', { shows: true }),
+        axisType() && slider(tr('Flusso colori'), 'anim.flow', { shows: true }), turn && slider(tr('Rotazione'), 'anim.spin', { shows: true })),
+      D.fx.grain.on && sec(tr('Grana|effetto'), swRow(tr('Grana viva'), 'anim.grain'), a.grain && slider(tr('Frequenza'), 'anim.gfps', { unit: ' /s', shows: true }), el('p', { class: 'note' }, a.grain ? tr('La grana cambia a ogni scatto, come una pellicola. Pesa di più nei video.') : tr('La grana resta ferma mentre il colore si muove.'))),
     ];
   },
   esporta() {
     const e = ui.exp, F = FORMATS[e.format], dim = s => [Math.round(D.w * s), Math.round(D.h * s)], ok = s => { const [w, h] = dim(s); return Math.max(w, h) <= 16384 && w * h <= F.max; };
     const sc = [.5, 1, 2, 3, 4].filter(ok); if (!sc.includes(e.scale)) e.scale = sc.includes(1) ? 1 : sc[sc.length - 1] ?? .5; const [W, H] = dim(e.scale), re = () => { saveUi(); build(); };
-    const note = { png: 'Senza perdita. Per siti, slide e design.', jpg: 'Compatto. Con molta grana tieni la qualità sopra 90.', webp: 'Il più leggero, per il web.', tiff: '16 bit per canale: nessuna banda visibile in stampa e nel ritocco. File pesante.', pdf: D.dpi > 72 ? `Una pagina alla misura reale: ${num(D.w / D.dpi * 25.4)} × ${num(D.h / D.dpi * 25.4)} mm.` : 'Una pagina con l’immagine a piena area.' }[e.format];
+    const note = { png: tr('Senza perdita. Per siti, slide e design.'), jpg: tr('Compatto. Con molta grana tieni la qualità sopra 90.'), webp: tr('Il più leggero, per il web.'), tiff: tr('16 bit per canale: nessuna banda visibile in stampa e nel ritocco. File pesante.'), pdf: D.dpi > 72 ? tr('Una pagina alla misura reale: {0} × {1} mm.', num(D.w / D.dpi * 25.4), num(D.h / D.dpi * 25.4)) : tr('Una pagina con l’immagine a piena area.') }[e.format];
     const size = el('button', { class: 'btn', 'aria-haspopup': 'true', onclick: () => popAt === size ? closePop() : openPop(size, sizePop()) }, `${D.w} × ${D.h}`);
-    goBtn = el('button', { class: 'btn main', onclick: runExport }, el('span', {}, `Esporta ${F.name}, ${W} × ${H}`));
+    goBtn = el('button', { class: 'btn main', onclick: runExport }, el('span', {}, tr('Esporta {0}, {1} × {2}', F.name, W, H)));
     return [
-      sec('Immagine', el('div', { class: 'row' }, el('span', {}, 'Formato'), size),
-        el('div', { class: 'row' }, el('span', {}, 'File')), seg('Tipo di file', Object.entries(FORMATS).map(([k, f]) => [k, f.name]), () => e.format, v => { e.format = v; re(); }),
-        el('div', { class: 'row' }, el('span', {}, 'Scala')), seg('Scala', sc.map(s => [s, num(s, 1) + '×', dim(s).join(' × ')]), () => e.scale, v => { e.scale = v; re(); }),
-        F.q && slider('Qualità', '', { min: 40, max: 100, def: 92, unit: '%', shows: true, get: () => e.quality, set: v => { e.quality = v; saveUi(); } }),
-        el('p', { class: 'note' }, playing ? note + ' Esce il fotogramma che vedi quando premi.' : note), el('div', { style: 'margin-top:14px' }, goBtn), el('div', { class: 'btns' }, btn('Copia immagine', copyImage, 'Copia un PNG negli appunti'))),
+      sec(tr('Immagine'), el('div', { class: 'row' }, el('span', {}, tr('Formato')), size),
+        el('div', { class: 'row' }, el('span', {}, tr('File'))), seg(tr('Tipo di file'), Object.entries(FORMATS).map(([k, f]) => [k, f.name]), () => e.format, v => { e.format = v; re(); }),
+        el('div', { class: 'row' }, el('span', {}, tr('Scala'))), seg(tr('Scala'), sc.map(s => [s, num(s, 1) + '×', dim(s).join(' × ')]), () => e.scale, v => { e.scale = v; re(); }),
+        F.q && slider(tr('Qualità'), '', { min: 40, max: 100, def: 92, unit: '%', shows: true, get: () => e.quality, set: v => { e.quality = v; saveUi(); } }),
+        el('p', { class: 'note' }, playing ? note + ' ' + tr('Esce il fotogramma che vedi quando premi.') : note), el('div', { style: 'margin-top:14px' }, goBtn), el('div', { class: 'btns' }, btn(tr('Copia immagine'), copyImage, tr('Copia un PNG negli appunti')))),
       videoSec(),
-      sec('Progetto', el('p', { class: 'note', style: 'margin:0' }, `Un file .${GranaNative ? 'grana' : 'json'} con tutte le impostazioni e l’immagine di sfondo, da riaprire o passare a un collega.`), el('div', { class: 'btns' }, btn('Salva progetto', saveProject), btn('Apri progetto', () => $('fjson').click()))),
+      sec(tr('Progetto'), el('p', { class: 'note', style: 'margin:0' }, tr('Un file .{0} con tutte le impostazioni e l’immagine di sfondo, da riaprire o passare a un collega.', GranaNative ? 'grana' : 'json')), el('div', { class: 'btns' }, btn(tr('Salva progetto'), saveProject), btn(tr('Apri progetto'), () => $('fjson').click()))),
     ];
   },
 };
@@ -660,14 +661,14 @@ function tilesP(path, label, N, make, h = 112) {
 const fxTiles = (fx, ...a) => tilesP('fx.' + fx + '.kind', ...a);
 const demo = fx => mk('', { w: 460, h: 300, bg: '#1c1c1c', bgAmt: 20, blend: 60, points: [P0(.12, .2, '#f4f4f4', .4), P0(.55, .75, '#8a8a8a', .34), P0(.95, .2, '#2b2b2b', .4), P0(.2, .95, '#141414', .4), P0(.95, .95, '#e2e2e2', .3)], fx: { grain: { on: false }, ...fx } });
 function paperTiles() {
-  const N = { cotone: 'Cotone', ruvida: 'Ruvida', vergata: 'Filigrana', washi: 'Washi', stropicciata: 'Stropicciata', tela: 'Tela', lino: 'Lino', intonaco: 'Intonaco', spazzolato: 'Spazzolato', piegata: 'Piegata', pelle: 'Pelle', legno: 'Legno', sabbia: 'Sabbia', cartone: 'Cartone', feltro: 'Feltro' };
+  const N = { cotone: tr('Cotone'), ruvida: tr('Ruvida'), vergata: tr('Filigrana'), washi: tr('Washi'), stropicciata: tr('Stropicciata'), tela: tr('Tela'), lino: tr('Lino'), intonaco: tr('Intonaco'), spazzolato: tr('Spazzolato'), piegata: tr('Piegata'), pelle: tr('Pelle'), legno: tr('Legno'), sabbia: tr('Sabbia'), cartone: tr('Cartone'), feltro: tr('Feltro') };
   const bs = Object.entries(N).map(([k, n]) => {
     const base = mk('', { w: 460, h: 300, type: 'lineare', axis: ax(0, 0, 1, 1), stops: [S0(0, '#d9d9d9'), S0(1, '#a8a8a8')], fx: { grain: { on: false }, paper: { on: true, kind: k, amt: 72 } } });
     base.fx.paper.scale = k === 'piegata' ? 210 : 560; // ingrandito: nella miniatura si deve riconoscere il materiale
     return [k, el('button', { class: 'tile', role: 'radio', onclick: () => { D.fx.paper.kind = k; touch(); commit(); } }, thumbEl(base, 'c' + k, 176, 112), el('span', {}, n))];
   });
   const u = () => bs.forEach(([k, b]) => b.setAttribute('aria-checked', k === D.fx.paper.kind)); binds.push(u); u();
-  return el('div', { class: 'tiles', role: 'radiogroup', 'aria-label': 'Materiale', style: 'margin:2px 0 8px' }, bs.map(b => b[1]));
+  return el('div', { class: 'tiles', role: 'radiogroup', 'aria-label': tr('Materiale'), style: 'margin:2px 0 8px' }, bs.map(b => b[1]));
 }
 /* video: il lato corto decide la misura; i lati sono sempre pari, come vogliono i codec */
 const VF = { mp4: { name: 'MP4', sizes: [720, 1080, 1440, 2160], fps: [24, 30, 60] }, webm: { name: 'WebM', sizes: [720, 1080, 1440, 2160], fps: [24, 30, 60] }, gif: { name: 'GIF', sizes: [240, 360, 480, 720], fps: [10, 15, 20, 25] } };
@@ -680,14 +681,14 @@ function videoSec() {
   const sizes = F.sizes.filter(n => Math.max(...vidDim(n)) <= 4096); if (!sizes.length) sizes.push(Math.floor(4096 * Math.min(D.w, D.h) / Math.max(D.w, D.h) / 2) * 2); if (!sizes.includes(v.size)) v.size = sizes[Math.min(sizes.length - 1, 1)];
   const [W, H] = vidDim(v.size), key = [W, H, v.fps].join();
   if (vidKey !== key) { vidKey = key; vidOk = null; videoSupport(W, H, v.fps).then(o => { if (vidKey === key) { vidOk = o; if (tab === 'esporta' && !busy) build(); } }).catch(() => {}); }
-  const no = vidOk && !vidOk[v.format], secs = D.anim.dur * v.rep, still = !movesAtAll(), lab = el('span', {}, `Esporta ${F.name}, ${W} × ${H}, ${num(secs, 1)} s`), bar = el('i', { hidden: true }), b = el('button', { class: 'btn main', disabled: !!no || still || !!vidJob, onclick: runVideo }, lab, bar), stop = el('div', { class: 'btns', hidden: true }, btn('Annulla', () => vidJob?.abort()));
+  const no = vidOk && !vidOk[v.format], secs = D.anim.dur * v.rep, still = !movesAtAll(), lab = el('span', {}, tr('Esporta {0}, {1} × {2}, {3} s', F.name, W, H, num(secs, 1))), bar = el('i', { hidden: true }), b = el('button', { class: 'btn main', disabled: !!no || still || !!vidJob, onclick: runVideo }, lab, bar), stop = el('div', { class: 'btns', hidden: true }, btn(tr('Annulla|rinuncia'), () => vidJob?.abort()));
   vidEl = { lab, bar, b, stop }; if (vidJob) { bar.hidden = stop.hidden = false; vidShow(); }
-  return sec('Video e GIF', el('div', { class: 'row' }, el('span', {}, 'File'), seg('Tipo di video', Object.entries(VF).map(([k, f]) => [k, f.name]), () => v.format, x => { v.format = x; v.size = x === 'gif' ? 480 : Math.max(1080, v.size); re(); })),
-    el('div', { class: 'row' }, el('span', {}, 'Lato corto'), seg('Lato corto in pixel', sizes.map(n => [n, String(n), vidDim(n).join(' × ')]), () => v.size, x => { v.size = x; re(); })),
-    el('div', { class: 'row' }, el('span', {}, 'Fotogrammi/s'), seg('Fotogrammi al secondo', F.fps.map(n => [n, String(n)]), () => v.fps, x => { v.fps = x; re(); })),
-    v.format !== 'gif' && el('div', { class: 'row' }, el('span', {}, 'Ripeti ciclo'), seg('Quante volte ripetere il ciclo', [1, 2, 3, 5].map(n => [n, n + '×', num(D.anim.dur * n, 1) + ' secondi']), () => v.rep, x => { v.rep = x; re(); })),
-    slider(v.format === 'gif' ? 'Colori' : 'Qualità', '', { min: 20, max: 100, def: 80, unit: '%', shows: true, get: () => v.quality, set: x => { v.quality = x; saveUi(); } }),
-    el('p', { class: 'note' }, no ? 'Non riesco a scrivere questo formato a queste misure: scegli un altro file o un lato più corto.' : still ? 'Tutti i movimenti sono a zero: alzane uno nella scheda Movimento.' : { mp4: 'Per social, presentazioni e montaggio.', webm: 'Il più leggero, per i siti.', gif: 'Si ripete da sola ovunque, ma pesa: tienila piccola e, se puoi, con la grana ferma.' }[v.format] + ' Durata e movimento si regolano nella scheda Movimento.'),
+  return sec(tr('Video e GIF'), el('div', { class: 'row' }, el('span', {}, tr('File')), seg(tr('Tipo di video'), Object.entries(VF).map(([k, f]) => [k, f.name]), () => v.format, x => { v.format = x; v.size = x === 'gif' ? 480 : Math.max(1080, v.size); re(); })),
+    el('div', { class: 'row' }, el('span', {}, tr('Lato corto')), seg(tr('Lato corto in pixel'), sizes.map(n => [n, String(n), vidDim(n).join(' × ')]), () => v.size, x => { v.size = x; re(); })),
+    el('div', { class: 'row' }, el('span', {}, tr('Fotogrammi/s')), seg(tr('Fotogrammi al secondo'), F.fps.map(n => [n, String(n)]), () => v.fps, x => { v.fps = x; re(); })),
+    v.format !== 'gif' && el('div', { class: 'row' }, el('span', {}, tr('Ripeti ciclo')), seg(tr('Quante volte ripetere il ciclo'), [1, 2, 3, 5].map(n => [n, n + '×', tr('{0} secondi', num(D.anim.dur * n, 1))]), () => v.rep, x => { v.rep = x; re(); })),
+    slider(v.format === 'gif' ? tr('Colori') : tr('Qualità'), '', { min: 20, max: 100, def: 80, unit: '%', shows: true, get: () => v.quality, set: x => { v.quality = x; saveUi(); } }),
+    el('p', { class: 'note' }, no ? tr('Non riesco a scrivere questo formato a queste misure: scegli un altro file o un lato più corto.') : still ? tr('Tutti i movimenti sono a zero: alzane uno nella scheda Movimento.') : { mp4: tr('Per social, presentazioni e montaggio.'), webm: tr('Il più leggero, per i siti.'), gif: tr('Si ripete da sola ovunque, ma pesa: tienila piccola e, se puoi, con la grana ferma.') }[v.format] + ' ' + tr('Durata e movimento si regolano nella scheda Movimento.')),
     el('div', { style: 'margin-top:14px' }, b), stop);
 }
 const movesAtAll = () => { const a = D.anim, x = axisType(); return a.amt > 0 || a.orbit > 0 || x && a.flow !== 0 || x && a.spin !== 0 && !NOSPIN.includes(D.type) || a.grain && D.fx.grain.on; };
@@ -700,12 +701,12 @@ async function renderVideo(snap, { W, H, fps, format, quality, rep, signal, onPr
 }
 async function runVideo() {
   if (busy) return; busy = true; const snap = clone(D), v = { ...ui.vid }, [W, H] = vidDim(v.size), was = playing, t0 = performance.now();
-  setPlay(false); vidJob = new AbortController(); vidEl.b.disabled = true; vidEl.bar.hidden = vidEl.stop.hidden = false; vidShow('Preparo i fotogrammi', 0);
+  setPlay(false); vidJob = new AbortController(); vidEl.b.disabled = true; vidEl.bar.hidden = vidEl.stop.hidden = false; vidShow(tr('Preparo i fotogrammi'), 0);
   try {
-    const blob = await renderVideo(snap, { ...v, W, H, signal: vidJob.signal, onProgress: k => { const s = (performance.now() - t0) / 1000, left = s / k - s; vidShow(`${Math.round(k * 100)}%` + (s > 2 && k > .03 && left > 1 ? `, circa ${Math.ceil(left)} s` : ''), k); } });
-    vidEl.stop.hidden = true; vidShow('Conferma il salvataggio', 1);
-    if (await deliver(blob, fname(v.format, W, H)) && logged('Esportato ' + VF[v.format].name, snap)) toast(`${VF[v.format].name} esportato, ${num(blob.size / 1e6, 1)} MB`);
-  } catch (x) { if (x?.name === 'AbortError') toast('Esportazione annullata'); else { console.error(x); toast('Video non riuscito: prova un lato più corto o un altro formato'); } }
+    const blob = await renderVideo(snap, { ...v, W, H, signal: vidJob.signal, onProgress: k => { const s = (performance.now() - t0) / 1000, left = s / k - s; vidShow(s > 2 && k > .03 && left > 1 ? tr('{0}%, circa {1} s', Math.round(k * 100), Math.ceil(left)) : `${Math.round(k * 100)}%`, k); } });
+    vidEl.stop.hidden = true; vidShow(tr('Conferma il salvataggio'), 1);
+    if (await deliver(blob, fname(v.format, W, H)) && logged('Esportato ' + VF[v.format].name, snap)) toast(tr('{0} esportato, {1} MB', VF[v.format].name, num(blob.size / 1e6, 1)));
+  } catch (x) { if (x?.name === 'AbortError') toast(tr('Esportazione annullata')); else { console.error(x); toast(tr('Video non riuscito: prova un lato più corto o un altro formato')); } }
   vidJob = null; busy = false; if (was) setPlay(true); if (tab === 'esporta') build(); dirty();
 }
 let goBtn, shownTab;
@@ -721,11 +722,11 @@ const showTab = t => { tab = t; setImgEdit(false); mem.set('tab', t); closePop()
 /* ---------- formato ---------- */
 function setSize(w, h, dpi = 72) { D.w = clamp(Math.round(w), 16, 12000); D.h = clamp(Math.round(h), 16, 12000); D.dpi = dpi; view.fit = true; commit(); build(); dirty(); }
 function sizePop() {
-  const inp = (v, l) => el('input', { class: 'inp', value: v, inputMode: 'numeric', 'aria-label': l }), w = inp(D.w, 'Larghezza in pixel'), h = inp(D.h, 'Altezza in pixel');
-  const use = () => { const a = parseInt(w.value), b = parseInt(h.value); if (a >= 16 && b >= 16) { setSize(a, b, a === D.w && b === D.h ? D.dpi : 72); closePop(); } else toast('Inserisci due misure, da 16 a 12000 px'); };
+  const inp = (v, l) => el('input', { class: 'inp', value: v, inputMode: 'numeric', 'aria-label': l }), w = inp(D.w, tr('Larghezza in pixel')), h = inp(D.h, tr('Altezza in pixel'));
+  const use = () => { const a = parseInt(w.value), b = parseInt(h.value); if (a >= 16 && b >= 16) { setSize(a, b, a === D.w && b === D.h ? D.dpi : 72); closePop(); } else toast(tr('Inserisci due misure, da 16 a 12000 px')); };
   for (const n of [w, h]) n.addEventListener('keydown', e => e.key === 'Enter' && use());
-  return el('div', {}, el('h3', {}, 'Misura libera, in pixel'), el('div', { class: 'wh' }, w, el('button', { class: 'ic', title: 'Scambia larghezza e altezza', 'aria-label': 'Scambia larghezza e altezza', onclick: () => { setSize(D.h, D.w, D.dpi); closePop(); } }, svg('M3 6.500h11l-3-3M15 11.500H4l3 3')), h, btn('Usa', use)),
-    SIZES.map(([g, l]) => [el('h3', {}, g), ...l.map(([n, a, b, dpi]) => el('button', { class: 'opt', role: 'menuitemradio', 'aria-checked': D.w === a && D.h === b, onclick: () => { setSize(a, b, dpi); closePop(); } }, n, el('small', {}, `${a} × ${b}`)))]));
+  return el('div', {}, el('h3', {}, tr('Misura libera, in pixel')), el('div', { class: 'wh' }, w, el('button', { class: 'ic', title: tr('Scambia larghezza e altezza'), 'aria-label': tr('Scambia larghezza e altezza'), onclick: () => { setSize(D.h, D.w, D.dpi); closePop(); } }, svg('M3 6.500h11l-3-3M15 11.500H4l3 3')), h, btn(tr('Usa'), use)),
+    SIZES.map(([g, l]) => [el('h3', {}, tr(g)), ...l.map(([n, a, b, dpi]) => el('button', { class: 'opt', role: 'menuitemradio', 'aria-checked': D.w === a && D.h === b, onclick: () => { setSize(a, b, dpi); closePop(); } }, tr(n), el('small', {}, `${a} × ${b}`)))]));
 }
 
 /* ---------- immagine di sfondo ---------- */
@@ -743,27 +744,27 @@ function loadImg(id, small) {
 }
 function needImg() { const id = D.img.id; if (!id) { imgMiss = ''; return; } if (engine.imgs.get(id)) return; loadImg(id).then(o => { if (D.img.id !== id) return; imgMiss = o ? '' : id; if (tab === 'gradiente' && !arch) build(); refreshTypeTiles(); dirty(); }); }
 function putBg(p) { const o = D.img; D.img = { ...(o.id ? o : { ...clone(DOC0.img), amt: 45 }), id: p.id, name: p.name, w: p.w, h: p.h, x: 0, y: 0, zoom: 100 }; imgMiss = ''; needImg(); commit(); if (tab !== 'gradiente') showTab('gradiente'); else build(); dirty(); $('imgsec')?.scrollIntoView({ block: 'start' }); }
-async function setBg(file) { if (/json/.test(file.type)) return openJson(file); toast('Carico l’immagine'); try { const p = await Lib.addImage(file); putBg(p); $('toast').classList.remove('on'); } catch (e) { console.error(e); toast('Non riesco a leggere questa immagine. Prova con JPG, PNG o WebP'); } }
-const MIXES = [['sopra', 'Sopra'], ['luce', 'Luce'], ['sovrapponi', 'Contrasto'], ['colore', 'Tinta'], ['mappa', 'Mappa'], ['ombre', 'Nelle ombre'], ['luci', 'Nelle luci'], ['moltiplica', 'Moltiplica'], ['scolora', 'Scolora']];
+async function setBg(file) { if (/json/.test(file.type)) return openJson(file); toast(tr('Carico l’immagine')); try { const p = await Lib.addImage(file); putBg(p); $('toast').classList.remove('on'); } catch (e) { console.error(e); toast(tr('Non riesco a leggere questa immagine. Prova con JPG, PNG o WebP')); } }
+const MIXES = [['sopra', voce('Sopra')], ['luce', voce('Luce')], ['sovrapponi', voce('Contrasto')], ['colore', voce('Tinta|fusione')], ['mappa', voce('Mappa')], ['ombre', voce('Nelle ombre')], ['luci', voce('Nelle luci')], ['moltiplica', voce('Moltiplica')], ['scolora', voce('Scolora')]];
 function picThumb(p, f) {
-  const c = el('canvas', { width: 176, height: 112 }), b = el('button', { class: 'tile', title: p.name, 'aria-label': 'Usa ' + p.name, onclick: f }, c);
+  const c = el('canvas', { width: 176, height: 112 }), b = el('button', { class: 'tile', title: p.name, 'aria-label': tr('Usa {0}', p.name), onclick: f }, c);
   loadImg(p.id, true).then(o => { if (!o) { b.classList.add('miss'); return; } const k = Math.max(176 / o.w, 112 / o.h); c.getContext('2d').drawImage(o.bmp, (176 - o.w * k) / 2, (112 - o.h * k) / 2, o.w * k, o.h * k); }); return b;
 }
 function imageSec() {
   const m = D.img, S = (l, k, o) => slider(l, 'img.' + k, o); mixTiles = [];
-  if (!m.id) { const old = Lib.pics().slice(0, 4); return el('section', { id: 'imgsec' }, el('h2', {}, 'Immagine di sfondo'), el('div', { class: 'btns', style: 'margin-top:2px' }, btn('Aggiungi immagine', () => $('fbg').click())), old.length > 0 && el('div', { class: 'tiles four', style: 'margin-top:10px' }, old.map(p => picThumb(p, () => putBg(p)))), el('p', { class: 'note' }, 'Puoi anche trascinarla sul foglio o incollarla. Il gradiente le va sopra, e vetro, pixel e grana agiscono su tutti e due.')); }
-  mixTiles = MIXES.filter(([k]) => k !== 'mappa' || axisType()).map(([k, n]) => ({ k, n, c: el('canvas', { width: 176, height: 112 }) }));
-  const edit = btn('', () => setImgEdit(!imgEdit)), u = () => { edit.textContent = imgEdit ? 'Fatto' : 'Sposta sul foglio'; edit.classList.toggle('on', imgEdit); }; binds.push(u); u();
+  if (!m.id) { const old = Lib.pics().slice(0, 4); return el('section', { id: 'imgsec' }, el('h2', {}, tr('Immagine di sfondo')), el('div', { class: 'btns', style: 'margin-top:2px' }, btn(tr('Aggiungi immagine'), () => $('fbg').click())), old.length > 0 && el('div', { class: 'tiles four', style: 'margin-top:10px' }, old.map(p => picThumb(p, () => putBg(p)))), el('p', { class: 'note' }, tr('Puoi anche trascinarla sul foglio o incollarla. Il gradiente le va sopra, e vetro, pixel e grana agiscono su tutti e due.'))); }
+  mixTiles = MIXES.filter(([k]) => k !== 'mappa' || axisType()).map(([k, n]) => ({ k, n: tr(n), c: el('canvas', { width: 176, height: 112 }) }));
+  const edit = btn('', () => setImgEdit(!imgEdit)), u = () => { edit.textContent = imgEdit ? tr('Fatto') : tr('Sposta sul foglio'); edit.classList.toggle('on', imgEdit); }; binds.push(u); u();
   const fill = () => D.img.fit === 'riempi', upd = () => { setImgPos(imgBox(D).x, imgBox(D).y); touch(); commit(); build(); };
-  return el('section', { id: 'imgsec' }, el('h2', {}, 'Immagine di sfondo', el('button', { class: 'txt', onclick: () => { D.img = clone(DOC0.img); setImgEdit(false); commit(); build(); dirty(); } }, 'Rimuovi')),
-    imgMiss === m.id && el('p', { class: 'note', style: 'margin:0 0 6px' }, `“${m.name}” non è disponibile su questo dispositivo. Aggiungila di nuovo: riprende la stessa posizione.`),
-    segP('Come sta sul foglio', 'img.fit', [['riempi', 'Riempi il foglio'], ['adatta', 'Tutta intera']]),
-    slider('Grandezza', 'img.zoom', { min: fill() ? 100 : 10, max: 600, unit: '%', shows: true, set: v => { D.img.zoom = v; const b = imgBox(D); setImgPos(b.x, b.y); } }), S('Rotazione', 'rot', { unit: '°', shows: true }),
-    el('div', { class: 'btns' }, edit, btn('Centra', () => { D.img.x = D.img.y = 0; upd(); }), btn('Specchia', () => { D.img.flip = !D.img.flip; upd(); }), btn('Foglio come l’immagine', () => { const k = Math.min(1, 6000 / Math.max(D.img.w, D.img.h)); D.img.zoom = 100; D.img.x = D.img.y = D.img.rot = 0; setSize(D.img.w * k, D.img.h * k); }, 'Dà al foglio le proporzioni della foto'), btn('Cambia immagine', () => $('fbg').click())),
-    el('p', { class: 'note' }, fill() ? 'Se cambi la forma del foglio, l’immagine si ridimensiona e continua a coprirlo tutto.' : 'Se cambi la forma del foglio, l’immagine resta tutta visibile. Attorno si vede il gradiente.'),
-    el('h3', { class: 'sub' }, 'Come si unisce il gradiente'),
-    (() => { const bs = mixTiles.map(t => el('button', { class: 'tile', role: 'radio', onclick: () => { D.img.mix = t.k; if (D.img.amt < 20) D.img.amt = 60; touch(); commit(); } }, t.c, el('span', {}, t.n))), f = () => bs.forEach((b, i) => b.setAttribute('aria-checked', mixTiles[i]?.k === D.img.mix)); binds.push(f); f(); return el('div', { class: 'tiles', role: 'radiogroup', 'aria-label': 'Unione fra gradiente e immagine' }, bs); })(),
-    el('div', { style: 'height:8px' }), S('Gradiente', 'amt', { unit: '%' }), S('Sfocatura', 'blur'), S('Saturazione', 'sat'), S('Luminosità', 'bright'), S('Contrasto', 'contrast'), S('Segue le onde', 'warp', { dep: () => D.warp > 0 || D.swirl !== 0 }));
+  return el('section', { id: 'imgsec' }, el('h2', {}, tr('Immagine di sfondo'), el('button', { class: 'txt', onclick: () => { D.img = clone(DOC0.img); setImgEdit(false); commit(); build(); dirty(); } }, tr('Rimuovi'))),
+    imgMiss === m.id && el('p', { class: 'note', style: 'margin:0 0 6px' }, tr('“{0}” non è disponibile su questo dispositivo. Aggiungila di nuovo: riprende la stessa posizione.', m.name)),
+    segP(tr('Come sta sul foglio'), 'img.fit', [['riempi', tr('Riempi il foglio')], ['adatta', tr('Tutta intera')]]),
+    slider(tr('Grandezza'), 'img.zoom', { min: fill() ? 100 : 10, max: 600, unit: '%', shows: true, set: v => { D.img.zoom = v; const b = imgBox(D); setImgPos(b.x, b.y); } }), S(tr('Rotazione'), 'rot', { unit: '°', shows: true }),
+    el('div', { class: 'btns' }, edit, btn(tr('Centra'), () => { D.img.x = D.img.y = 0; upd(); }), btn(tr('Specchia'), () => { D.img.flip = !D.img.flip; upd(); }), btn(tr('Foglio come l’immagine'), () => { const k = Math.min(1, 6000 / Math.max(D.img.w, D.img.h)); D.img.zoom = 100; D.img.x = D.img.y = D.img.rot = 0; setSize(D.img.w * k, D.img.h * k); }, tr('Dà al foglio le proporzioni della foto')), btn(tr('Cambia immagine'), () => $('fbg').click())),
+    el('p', { class: 'note' }, fill() ? tr('Se cambi la forma del foglio, l’immagine si ridimensiona e continua a coprirlo tutto.') : tr('Se cambi la forma del foglio, l’immagine resta tutta visibile. Attorno si vede il gradiente.')),
+    el('h3', { class: 'sub' }, tr('Come si unisce il gradiente')),
+    (() => { const bs = mixTiles.map(t => el('button', { class: 'tile', role: 'radio', onclick: () => { D.img.mix = t.k; if (D.img.amt < 20) D.img.amt = 60; touch(); commit(); } }, t.c, el('span', {}, t.n))), f = () => bs.forEach((b, i) => b.setAttribute('aria-checked', mixTiles[i]?.k === D.img.mix)); binds.push(f); f(); return el('div', { class: 'tiles', role: 'radiogroup', 'aria-label': tr('Unione fra gradiente e immagine') }, bs); })(),
+    el('div', { style: 'height:8px' }), S(tr('Gradiente'), 'amt', { unit: '%' }), S(tr('Sfocatura'), 'blur'), S(tr('Saturazione'), 'sat'), S(tr('Luminosità'), 'bright'), S(tr('Contrasto'), 'contrast'), S(tr('Segue le onde'), 'warp', { dep: () => D.warp > 0 || D.swirl !== 0 }));
 }
 
 /* ---------- salvataggio ---------- */
@@ -773,42 +774,43 @@ function stash() { if (!D || !baseJ) return; const j = Lib.strip(D); if (j === b
 const logged = (why, doc) => { Lib.log(doc, why, Lib.item(curId)?.id); return true; };
 function saveState() {
   const it = Lib.item(curId), del = it?.del, same = it && !del && Lib.strip(D) === Lib.strip(it.doc); mem.set('base', baseJ);
-  $('state').textContent = !it && Lib.loading ? '' : same ? (Lib.pending ? (Lib.failed ? 'Salvato qui, in attesa della rete' : Lib.mode === 'account' ? 'Salvo' : 'Salvato in questo browser') : 'Salvato') : it && !del ? 'Modificato' : 'Non salvato';
+  $('state').textContent = !it && Lib.loading ? '' : same ? (Lib.pending ? (Lib.failed ? tr('Salvato qui, in attesa della rete') : Lib.mode === 'account' ? tr('Salvo') : tr('Salvato in questo browser')) : tr('Salvato')) : it && !del ? tr('Modificato') : tr('Non salvato');
   $('save').disabled = !!same; return same;
 }
 function freeName(n, id) { const used = new Set(Lib.items().filter(i => !i.del && i.id !== id).map(i => i.doc.name)); if (!used.has(n)) return n; const b = n.replace(/ \d+$/, ''); let k = 2; while (used.has(`${b} ${k}`)) k++; return `${b} ${k}`; }
 function save({ copy, folder } = {}) {
-  commit(); const it = Lib.item(curId), old = !copy && it && !it.del; if (old && folder === undefined && saveState()) return toast(`“${D.name}” è già salvato`);
-  if (!old) { D.name = freeName(D.name === 'Senza titolo' ? 'Gradiente' : D.name); curId = Lib.uid('g'); mem.set('cur', curId); commit(); }
+  commit(); const it = Lib.item(curId), old = !copy && it && !it.del; if (old && folder === undefined && saveState()) return toast(tr('“{0}” è già salvato', D.name));
+  if (!old) { D.name = freeName(['Senza titolo', tr('Senza titolo')].includes(D.name) ? tr('Gradiente') : D.name); curId = Lib.uid('g'); mem.set('cur', curId); commit(); }
   const x = folder !== undefined ? { folder } : !old && ui.folder && Lib.folders().includes(ui.folder) ? { folder: ui.folder } : {}; Lib.save(curId, D, x); Lib.log(clone(D), 'salvato', curId); baseJ = Lib.strip(D); saveState();
-  $('docname').value = D.name; toast(`“${D.name}” salvato` + (Lib.mode === 'locale' && !GranaNative ? ' in questo browser' : x.folder ? ` in ${x.folder}` : ''));
+  $('docname').value = D.name; toast(Lib.mode === 'locale' && !GranaNative ? tr('“{0}” salvato in questo browser', D.name) : x.folder ? tr('“{0}” salvato in {1}', D.name, x.folder) : tr('“{0}” salvato', D.name));
 }
 const opt = (t, f, sm, on) => el('button', { class: 'opt', onclick: () => { closePop(); f(); }, ...(on === undefined ? {} : { 'aria-checked': on, role: 'menuitemradio' }) }, t, sm && el('small', {}, sm));
 function savePop() {
-  const it = Lib.item(curId), ok = it && !it.del; return el('div', {}, ok && opt('Salva come nuovo', () => save({ copy: true })), ok && opt('Versioni di questo gradiente', () => showArch('v:' + curId), String(Lib.hist().filter(h => h.src === curId).length)),
-    el('h3', {}, 'Salva in una raccolta'), Lib.folders().map(f => opt(f, () => save({ folder: f }), null, ok && it.folder === f)), newFolder(f => save({ folder: f })));
+  const it = Lib.item(curId), ok = it && !it.del; return el('div', {}, ok && opt(tr('Salva come nuovo'), () => save({ copy: true })), ok && opt(tr('Versioni di questo gradiente'), () => showArch('v:' + curId), String(Lib.hist().filter(h => h.src === curId).length)),
+    el('h3', {}, tr('Salva in una raccolta')), Lib.folders().map(f => opt(f, () => save({ folder: f }), null, ok && it.folder === f)), newFolder(f => save({ folder: f })));
 }
-function newFolder(done) { const i = el('input', { class: 'inp', placeholder: 'Nuova raccolta', 'aria-label': 'Nome della nuova raccolta', maxLength: 40 }), go = () => { const n = i.value.trim(); if (!n) return i.focus(); Lib.addFolder(n); closePop(); done?.(n); }; i.addEventListener('keydown', e => e.key === 'Enter' && go()); return el('div', { class: 'new' }, i, btn('Crea', go)); }
-let libT; function libChanged(c) { if (c === 'pieno') return toast('Lo spazio per le immagini è finito: eliminane qualcuna in Archivio, Immagini'); clearTimeout(libT); libT = setTimeout(() => { if (!D) return; saveState(); if (arch) buildArch(); else if (tab === 'modelli' && (c === 'prefs')) build(); else if (tab === 'gradiente' && c === 'pics' && !D.img.id && !live) build(); if (imgMiss && c === 'pics') { imgMiss = ''; needImg(); } }, 60); }
+function newFolder(done) { const i = el('input', { class: 'inp', placeholder: tr('Nuova raccolta'), 'aria-label': tr('Nome della nuova raccolta'), maxLength: 40 }), go = () => { const n = i.value.trim(); if (!n) return i.focus(); Lib.addFolder(n); closePop(); done?.(n); }; i.addEventListener('keydown', e => e.key === 'Enter' && go()); return el('div', { class: 'new' }, i, btn(tr('Crea'), go)); }
+let libT; function libChanged(c) { if (c === 'pieno') return toast(tr('Lo spazio per le immagini è finito: eliminane qualcuna in Archivio, Immagini')); clearTimeout(libT); libT = setTimeout(() => { if (!D) return; saveState(); if (arch) buildArch(); else if (tab === 'modelli' && (c === 'prefs')) build(); else if (tab === 'gradiente' && c === 'pics' && !D.img.id && !live) build(); if (imgMiss && c === 'pics') { imgMiss = ''; needImg(); } }, 60); }
 
 /* ---------- archivio ---------- */
-const dayKey = t => { const d = new Date(t), n = new Date(), z = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), g = Math.round((z(n) - z(d)) / 864e5); return g <= 0 ? 'Oggi' : g === 1 ? 'Ieri' : d.toLocaleDateString('it-IT', { weekday: g < 7 ? 'long' : undefined, day: 'numeric', month: 'long', year: d.getFullYear() === n.getFullYear() ? undefined : 'numeric' }); };
-const hour = t => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }), up1 = t => t[0].toUpperCase() + t.slice(1), when = t => { const k = dayKey(t); return k === 'Oggi' || k === 'Ieri' ? `${k}, ${hour(t)}` : k; };
+const dayKey = t => { const d = new Date(t), n = new Date(), z = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), g = Math.round((z(n) - z(d)) / 864e5); return g <= 0 ? tr('Oggi') : g === 1 ? tr('Ieri') : d.toLocaleDateString(Lingua.locale, { weekday: g < 7 ? 'long' : undefined, day: 'numeric', month: 'long', year: d.getFullYear() === n.getFullYear() ? undefined : 'numeric' }); };
+const hour = t => new Date(t).toLocaleTimeString(Lingua.locale, { hour: '2-digit', minute: '2-digit' }), up1 = t => t[0].toUpperCase() + t.slice(1), when = t => { const k = dayKey(t); return k === tr('Oggi') || k === tr('Ieri') ? `${k}, ${hour(t)}` : k; };
 function showArch(v) { closePop(); setImgEdit(false); const was = arch; arch = v; $('arch').hidden = !v; $('app').classList.toggle('lib', !!v); $('arch-btn').setAttribute('aria-expanded', !!v); if (v) { if (playing) setPlay(false); if (was !== v) archQ = ''; buildArch(true); if (!was) $('arch').querySelector('nav [aria-current=true]')?.focus({ preventScroll: true }); } else { build(); dirty(); if (was) $('arch-btn').focus({ preventScroll: true }); } }
 // conferma in due tempi per ciò che non si può annullare
-const sure = (at, text, label, f) => openPop(at, el('div', {}, el('p', { class: 'note', style: 'margin:0 0 4px' }, text), el('div', { class: 'btns' }, (() => { const b = btn(label, () => { closePop(); f(); }); b.classList.add('on'); return b; })(), btn('Annulla', closePop))));
+const sure = (at, text, label, f) => openPop(at, el('div', {}, el('p', { class: 'note', style: 'margin:0 0 4px' }, text), el('div', { class: 'btns' }, (() => { const b = btn(label, () => { closePop(); f(); }); b.classList.add('on'); return b; })(), btn(tr('Annulla|rinuncia'), closePop))));
 function openItem(it) { showArch(null); load(it.doc, false, it.id); }
 function openHist(h) { const it = h.src && Lib.item(h.src); showArch(null); load(h.doc, false, it && !it.del ? it.id : null); if (it && !it.del) { baseJ = Lib.strip(it.doc); stashed = Lib.strip(D); saveState(); } }
-function rename(it, at) { const i = el('input', { class: 'inp', value: it.doc.name, maxLength: 60, 'aria-label': 'Nuovo nome' }), go = () => { const n = i.value.trim(); closePop(); if (!n || n === it.doc.name) return; const clean = it.id === curId && Lib.strip(D) === Lib.strip(it.doc), d = { ...it.doc, name: n }; Lib.patch(it.id, { json: JSON.stringify(d), ts: it.ts + 1 }); if (it.id === curId) { D.name = n; if (clean) baseJ = Lib.strip(D); commit(); } }; i.addEventListener('keydown', e => e.key === 'Enter' && go()); openPop(at, el('div', { class: 'new' }, i, btn('Rinomina', go))); i.select(); }
-function trash(it) { Lib.patch(it.id, { del: Date.now() }); toast(`“${it.doc.name}” spostato nel cestino`); $('toast').append(el('button', { class: 'undo', onclick: () => { Lib.patch(it.id, { del: 0 }); $('toast').classList.remove('on'); } }, 'Annulla')); }
+function rename(it, at) { const i = el('input', { class: 'inp', value: it.doc.name, maxLength: 60, 'aria-label': tr('Nuovo nome') }), go = () => { const n = i.value.trim(); closePop(); if (!n || n === it.doc.name) return; const clean = it.id === curId && Lib.strip(D) === Lib.strip(it.doc), d = { ...it.doc, name: n }; Lib.patch(it.id, { json: JSON.stringify(d), ts: it.ts + 1 }); if (it.id === curId) { D.name = n; if (clean) baseJ = Lib.strip(D); commit(); } }; i.addEventListener('keydown', e => e.key === 'Enter' && go()); openPop(at, el('div', { class: 'new' }, i, btn(tr('Rinomina'), go))); i.select(); }
+function trash(it) { Lib.patch(it.id, { del: Date.now() }); toast(tr('“{0}” spostato nel cestino', it.doc.name)); $('toast').append(el('button', { class: 'undo', onclick: () => { Lib.patch(it.id, { del: 0 }); $('toast').classList.remove('on'); } }, tr('Annulla'))); }
 function itemMenu(it, at) {
-  return el('div', {}, opt('Apri', () => openItem(it)), opt('Rinomina', () => rename(it, at)), opt('Duplica', () => { Lib.save(Lib.uid('g'), { ...it.doc, name: freeName(it.doc.name) }, { folder: it.folder || '', fav: 0 }); }), opt('Versioni', () => showArch('v:' + it.id), String(Lib.hist().filter(h => h.src === it.id).length)), opt('Sposta nel cestino', () => trash(it)),
-    el('h3', {}, 'Raccolta'), opt('Nessuna', () => Lib.patch(it.id, { folder: '' }), null, !it.folder), Lib.folders().map(f => opt(f, () => Lib.patch(it.id, { folder: f }), null, it.folder === f)), newFolder(f => Lib.patch(it.id, { folder: f })));
+  return el('div', {}, opt(tr('Apri'), () => openItem(it)), opt(tr('Rinomina'), () => rename(it, at)), opt(tr('Duplica'), () => { Lib.save(Lib.uid('g'), { ...it.doc, name: freeName(it.doc.name) }, { folder: it.folder || '', fav: 0 }); }), opt(tr('Versioni'), () => showArch('v:' + it.id), String(Lib.hist().filter(h => h.src === it.id).length)), opt(tr('Sposta nel cestino'), () => trash(it)),
+    el('h3', {}, tr('Raccolta')), opt(tr('Nessuna'), () => Lib.patch(it.id, { folder: '' }), null, !it.folder), Lib.folders().map(f => opt(f, () => Lib.patch(it.id, { folder: f }), null, it.folder === f)), newFolder(f => Lib.patch(it.id, { folder: f })));
 }
+const expWhy = w => { const m = /^Esportato (.+)$/.exec(w); return m ? ['Esportato {0}', m[1]] : [w]; }; // in archivio il motivo resta scritto in italiano, si traduce qui; tr('Esportato {0}')
 // la miniatura tiene le proporzioni vere del foglio
 function card(doc, key, title, meta, click, o = {}) {
-  const k = Math.min(400 / doc.w, 280 / doc.h), w = Math.max(24, Math.round(doc.w * k)), h = Math.max(24, Math.round(doc.h * k)), c = thumbEl(coarse(doc), 'a' + key, w, h), more = o.menu && el('button', { class: 'ic more', title: 'Altro', 'aria-label': 'Altro: ' + title, 'aria-haspopup': 'true', onclick: () => popAt === more ? closePop() : openPop(more, o.menu(more)) }, svg(MORE));
-  const b = el('button', { class: 'open', onclick: click, 'aria-label': 'Apri ' + title }, c); if (doc.anim.on) hoverPlay(b, coarse(doc), w, h);
+  const k = Math.min(400 / doc.w, 280 / doc.h), w = Math.max(24, Math.round(doc.w * k)), h = Math.max(24, Math.round(doc.h * k)), c = thumbEl(coarse(doc), 'a' + key, w, h), more = o.menu && el('button', { class: 'ic more', title: tr('Altro'), 'aria-label': tr('Altro: {0}', title), 'aria-haspopup': 'true', onclick: () => popAt === more ? closePop() : openPop(more, o.menu(more)) }, svg(MORE));
+  const b = el('button', { class: 'open', onclick: click, 'aria-label': tr('Apri {0}', title) }, c); if (doc.anim.on) hoverPlay(b, coarse(doc), w, h);
   return el('article', { class: 'card' + (o.cur ? ' cur' : '') }, b, o.star, el('div', { class: 'cap' }, el('div', {}, el('strong', {}, title, doc.anim.on && svg(PLAY)), el('small', {}, meta)), more));
 }
 function buildArch(fresh) {
@@ -816,35 +818,35 @@ function buildArch(fresh) {
   if (arch.startsWith('r:') && !folders.includes(arch.slice(2))) arch = 'tutti'; const ver = arch.startsWith('v:') && Lib.item(arch.slice(2)); if (arch.startsWith('v:') && !ver) arch = 'tutti';
   const fol = arch.startsWith('r:') ? arch.slice(2) : ''; if (!ver) { ui.folder = fol; saveUi(); }
   const nav = (k, t, n) => el('button', { 'aria-current': arch === k, onclick: () => showArch(k) }, el('span', {}, t), el('small', {}, n || ''));
-  const find = t => !archQ || t.toLocaleLowerCase('it').includes(archQ.toLocaleLowerCase('it')), by = ui.sort === 'nome' ? (a, b) => a.doc.name.localeCompare(b.doc.name, 'it', { numeric: true }) : (a, b) => b.ts - a.ts;
+  const find = t => !archQ || t.toLocaleLowerCase().includes(archQ.toLocaleLowerCase()), by = ui.sort === 'nome' ? (a, b) => a.doc.name.localeCompare(b.doc.name, Lingua.locale, { numeric: true }) : (a, b) => b.ts - a.ts;
   const own = l => l.filter(i => find(i.doc.name + ' ' + (i.folder || ''))).sort(by).map(it => card(it.doc, it.id + it.ts, it.doc.name, `${when(it.ts)} · ${it.doc.w} × ${it.doc.h}`, () => openItem(it), { cur: it.id === curId, star: star(it.fav, it.doc.name, () => Lib.patch(it.id, { fav: it.fav ? 0 : 1 })), menu: at => itemMenu(it, at) }));
   const none = (a, b) => el('div', { class: 'none' }, el('strong', {}, a), b && el('p', {}, b)), grid = c => el('div', { class: 'cards' }, c), acts = [], body = []; let title;
   if (arch === 'tutti' || fol) {
-    title = fol || 'Tutti i gradienti'; const l = own(fol ? live.filter(i => i.folder === fol) : live);
-    body.push(l.length ? grid(l) : Lib.loading ? none('Carico l’archivio') : archQ ? none('Nessun gradiente con questo nome') : fol ? none('Raccolta vuota', 'Quando salvi da qui in poi, i gradienti nuovi finiscono in questa raccolta. Per spostarne uno usa il menu della sua scheda.') : none('Qui non c’è ancora niente', 'Premi Salva mentre lavori a un gradiente: resta modificabile, con tutte le sue versioni.'));
-    if (fol) acts.push((() => { const b = btn('Elimina raccolta', () => sure(b, 'I gradienti restano in archivio, sparisce solo la raccolta.', 'Elimina raccolta', () => { Lib.delFolder(fol); showArch('tutti'); })); return b; })());
+    title = fol || tr('Tutti i gradienti'); const l = own(fol ? live.filter(i => i.folder === fol) : live);
+    body.push(l.length ? grid(l) : Lib.loading ? none(tr('Carico l’archivio')) : archQ ? none(tr('Nessun gradiente con questo nome')) : fol ? none(tr('Raccolta vuota'), tr('Quando salvi da qui in poi, i gradienti nuovi finiscono in questa raccolta. Per spostarne uno usa il menu della sua scheda.')) : none(tr('Qui non c’è ancora niente'), tr('Premi Salva mentre lavori a un gradiente: resta modificabile, con tutte le sue versioni.')));
+    if (fol) acts.push((() => { const b = btn(tr('Elimina raccolta'), () => sure(b, tr('I gradienti restano in archivio, sparisce solo la raccolta.'), tr('Elimina raccolta'), () => { Lib.delFolder(fol); showArch('tutti'); })); return b; })());
   } else if (arch === 'preferiti') {
-    title = 'Preferiti'; const l = own(live.filter(i => i.fav)), m = favs.filter(([p]) => find(p.name)).map(([p, i]) => card(p, 'm' + i, p.name, 'Modello', () => { showArch(null); load(D.img.id ? { ...p, img: D.img } : p, true); }, { star: star(true, p.name, () => Lib.fav(p.name)) }));
-    if (!l.length && !m.length) body.push(none(archQ ? 'Nessun preferito con questo nome' : 'Nessun preferito', archQ ? '' : 'Tocca la stella su un tuo gradiente o su un modello.')); if (l.length) body.push(m.length ? el('h3', {}, 'Tuoi') : null, grid(l)); if (m.length) body.push(l.length ? el('h3', {}, 'Modelli') : null, grid(m));
+    title = tr('Preferiti'); const l = own(live.filter(i => i.fav)), m = favs.filter(([p]) => find(nome(p.name))).map(([p, i]) => card(p, 'm' + i, nome(p.name), tr('Modello'), () => { showArch(null); load(fromModel(p), true); }, { star: star(true, nome(p.name), () => Lib.fav(p.name)) }));
+    if (!l.length && !m.length) body.push(none(archQ ? tr('Nessun preferito con questo nome') : tr('Nessun preferito'), archQ ? '' : tr('Tocca la stella su un tuo gradiente o su un modello.'))); if (l.length) body.push(m.length ? el('h3', {}, tr('Tuoi')) : null, grid(l)); if (m.length) body.push(l.length ? el('h3', {}, tr('Modelli')) : null, grid(m));
   } else if (arch === 'cronologia' || ver) {
-    title = ver ? `Versioni di “${ver.doc.name}”` : 'Cronologia'; const l = hist.filter(h => (!ver || h.src === ver.id) && find(h.doc.name)); let day;
-    for (const h of l) { const k = up1(dayKey(h.ts)); if (k !== day) { day = k; body.push(el('h3', {}, k), grid([])); } const it = h.src && Lib.item(h.src); body[body.length - 1].append(card(h.doc, h.id + h.ts, h.doc.name, `${hour(h.ts)} · ${{ salvato: 'Salvato', bozza: it ? 'Modifiche non salvate' : 'Non salvato' }[h.why] || h.why}`, () => openHist(h), { menu: () => el('div', {}, opt('Apri', () => openHist(h)), opt('Salva come nuovo', () => { const n = freeName(h.doc.name); Lib.save(Lib.uid('g'), { ...h.doc, name: n }); toast(`“${n}” salvato`); }), opt('Togli dalla cronologia', () => Lib.unlog(h.id))) })); }
-    if (!l.length) body.push(none(archQ ? 'Niente con questo nome' : 'Cronologia vuota', archQ ? '' : 'Qui si conserva da solo quello che salvi, esporti o lasci a metà.')); else if (!ver) acts.push((() => { const b = btn('Svuota', () => sure(b, 'Spariscono le bozze e le versioni precedenti. I gradienti salvati restano. Non si può annullare.', 'Svuota cronologia', () => Lib.clearHist())); return b; })());
-    if (ver) acts.push(btn('Torna all’archivio', () => showArch('tutti')));
+    title = ver ? tr('Versioni di “{0}”', ver.doc.name) : tr('Cronologia'); const l = hist.filter(h => (!ver || h.src === ver.id) && find(h.doc.name)); let day;
+    for (const h of l) { const k = up1(dayKey(h.ts)); if (k !== day) { day = k; body.push(el('h3', {}, k), grid([])); } const it = h.src && Lib.item(h.src); body[body.length - 1].append(card(h.doc, h.id + h.ts, h.doc.name, `${hour(h.ts)} · ${{ salvato: tr('Salvato'), bozza: it ? tr('Modifiche non salvate') : tr('Non salvato') }[h.why] || tr(...expWhy(h.why))}`, () => openHist(h), { menu: () => el('div', {}, opt(tr('Apri'), () => openHist(h)), opt(tr('Salva come nuovo'), () => { const n = freeName(h.doc.name); Lib.save(Lib.uid('g'), { ...h.doc, name: n }); toast(tr('“{0}” salvato', n)); }), opt(tr('Togli dalla cronologia'), () => Lib.unlog(h.id))) })); }
+    if (!l.length) body.push(none(archQ ? tr('Niente con questo nome') : tr('Cronologia vuota'), archQ ? '' : tr('Qui si conserva da solo quello che salvi, esporti o lasci a metà.'))); else if (!ver) acts.push((() => { const b = btn(tr('Svuota'), () => sure(b, tr('Spariscono le bozze e le versioni precedenti. I gradienti salvati restano. Non si può annullare.'), tr('Svuota cronologia'), () => Lib.clearHist())); return b; })());
+    if (ver) acts.push(btn(tr('Torna all’archivio'), () => showArch('tutti')));
   } else if (arch === 'immagini') {
-    title = 'Immagini'; const used = new Set([...all, ...hist].map(r => r.doc.img.id)); used.add(D.img.id); const l = pics.filter(p => find(p.name));
-    body.push(l.length ? grid(l.map(p => { const more = el('button', { class: 'ic more', title: 'Elimina', 'aria-label': 'Elimina ' + p.name, onclick: () => sure(more, used.has(p.id) ? `“${p.name}” è usata in almeno un gradiente o in cronologia: lì resterebbe solo il gradiente. Non si può annullare.` : `“${p.name}” non è usata da nessuna parte. Non si può annullare.`, 'Elimina immagine', () => { Lib.delImage(p.id); engine.dropImage(p.id + ':s'); }) }, svg(X)), t = picThumb(p, () => { showArch(null); putBg(p); }); t.className = 'open'; return el('article', { class: 'card' }, t, el('div', { class: 'cap' }, el('div', {}, el('strong', {}, p.name), el('small', {}, `${p.w} × ${p.h} · ${num(p.bytes / 1e6, 1)} MB${used.has(p.id) ? '' : ' · non usata'}`)), more)); })) : none(archQ ? 'Nessuna immagine con questo nome' : 'Nessuna immagine', archQ ? '' : 'Quelle che metti come sfondo restano qui, pronte da riusare.'));
+    title = tr('Immagini'); const used = new Set([...all, ...hist].map(r => r.doc.img.id)); used.add(D.img.id); const l = pics.filter(p => find(p.name));
+    body.push(l.length ? grid(l.map(p => { const more = el('button', { class: 'ic more', title: tr('Elimina'), 'aria-label': tr('Elimina {0}', p.name), onclick: () => sure(more, used.has(p.id) ? tr('“{0}” è usata in almeno un gradiente o in cronologia: lì resterebbe solo il gradiente. Non si può annullare.', p.name) : tr('“{0}” non è usata da nessuna parte. Non si può annullare.', p.name), tr('Elimina immagine'), () => { Lib.delImage(p.id); engine.dropImage(p.id + ':s'); }) }, svg(X)), t = picThumb(p, () => { showArch(null); putBg(p); }); t.className = 'open'; return el('article', { class: 'card' }, t, el('div', { class: 'cap' }, el('div', {}, el('strong', {}, p.name), el('small', {}, `${p.w} × ${p.h} · ${tr('{0} MB', num(p.bytes / 1e6, 1))}${used.has(p.id) ? '' : ' · ' + tr('non usata')}`)), more)); })) : none(archQ ? tr('Nessuna immagine con questo nome') : tr('Nessuna immagine'), archQ ? '' : tr('Quelle che metti come sfondo restano qui, pronte da riusare.')));
   } else {
-    title = 'Cestino'; const l = dead.filter(i => find(i.doc.name)).sort((a, b) => b.del - a.del);
-    body.push(l.length ? grid(l.map(it => card(it.doc, it.id + it.ts, it.doc.name, 'Eliminato: ' + when(it.del).toLowerCase(), () => { Lib.patch(it.id, { del: 0 }); toast(`“${it.doc.name}” è di nuovo in archivio`); }, { menu: at => el('div', {}, opt('Ripristina', () => Lib.patch(it.id, { del: 0 })), el('button', { class: 'opt', onclick: () => sure(at, `“${it.doc.name}” e le sue versioni spariscono. Non si può annullare.`, 'Elimina per sempre', () => Lib.drop(it.id)) }, 'Elimina per sempre')) }))) : none(archQ ? 'Niente con questo nome' : 'Cestino vuoto', archQ ? '' : 'Quello che elimini resta qui finché non lo svuoti tu.'));
-    if (dead.length) acts.push((() => { const b = btn('Svuota', () => sure(b, `${dead.length === 1 ? 'Un gradiente sparisce' : dead.length + ' gradienti spariscono'} con le versioni. Non si può annullare.`, 'Svuota cestino', () => dead.forEach(i => Lib.drop(i.id)))); return b; })());
+    title = tr('Cestino'); const l = dead.filter(i => find(i.doc.name)).sort((a, b) => b.del - a.del);
+    body.push(l.length ? grid(l.map(it => card(it.doc, it.id + it.ts, it.doc.name, tr('Eliminato: {0}', when(it.del)), () => { Lib.patch(it.id, { del: 0 }); toast(tr('“{0}” è di nuovo in archivio', it.doc.name)); }, { menu: at => el('div', {}, opt(tr('Ripristina'), () => Lib.patch(it.id, { del: 0 })), el('button', { class: 'opt', onclick: () => sure(at, tr('“{0}” e le sue versioni spariscono. Non si può annullare.', it.doc.name), tr('Elimina per sempre'), () => Lib.drop(it.id)) }, tr('Elimina per sempre'))) }))) : none(archQ ? tr('Niente con questo nome') : tr('Cestino vuoto'), archQ ? '' : tr('Quello che elimini resta qui finché non lo svuoti tu.')));
+    if (dead.length) acts.push((() => { const b = btn(tr('Svuota'), () => sure(b, dead.length === 1 ? tr('Un gradiente sparisce con le versioni. Non si può annullare.') : tr('{0} gradienti spariscono con le versioni. Non si può annullare.', dead.length), tr('Svuota cestino'), () => dead.forEach(i => Lib.drop(i.id)))); return b; })());
   }
-  const q = el('input', { id: 'aq', class: 'inp', type: 'search', placeholder: 'Cerca', 'aria-label': 'Cerca in ' + title, value: archQ, oninput: e => { archQ = e.target.value; buildArch(); } });
-  const st = Lib.mode === 'account' ? Lib.unread ? 'L’account non risponde: vedi la copia di questo browser' : Lib.failed && Lib.pending ? `${Lib.pending} modifiche al sicuro qui, in attesa della rete` : Lib.pending ? 'Salvo nel tuo account' : 'Salvato nel tuo account' : GranaNative ? 'Salvato su questo Mac' : Lib.mode === 'locale' ? 'Salvato solo in questo browser' : 'Mi collego al tuo account';
-  const addB = el('button', { class: 'add', onclick: () => openPop(addB, newFolder(f => showArch('r:' + f)), null, true) }, 'Nuova raccolta');
-  root.replaceChildren(el('nav', { 'aria-label': 'Sezioni dell’archivio' }, nav('tutti', 'Tutti', live.length), nav('preferiti', 'Preferiti', live.filter(i => i.fav).length + favs.length), nav('cronologia', 'Cronologia', hist.length), nav('immagini', 'Immagini', pics.length), nav('cestino', 'Cestino', dead.length), el('h3', {}, 'Raccolte'), folders.map(f => nav('r:' + f, f, live.filter(i => i.folder === f).length)), addB,
-      el('div', { class: 'foot' }, el('p', {}, st), el('button', { class: 'add', onclick: backup, title: 'Un solo file con gradienti, raccolte, preferiti e immagini' }, 'Scarica una copia'), el('button', { class: 'add', onclick: () => $('fjson').click() }, 'Importa un file'))),
-    el('div', { class: 'main' }, el('header', {}, el('h2', {}, title), q, ['tutti'].includes(arch) || fol ? seg('Ordina', [['data', 'Recenti'], ['nome', 'Nome']], () => ui.sort || 'data', v => { ui.sort = v; saveUi(); buildArch(); }) : null, acts, el('button', { class: 'ic', title: 'Chiudi (Esc)', 'aria-label': 'Chiudi l’archivio', onclick: () => showArch(null) }, svg(X))), el('div', { class: 'list' }, body.filter(Boolean))));
+  const q = el('input', { id: 'aq', class: 'inp', type: 'search', placeholder: tr('Cerca'), 'aria-label': tr('Cerca in {0}', title), value: archQ, oninput: e => { archQ = e.target.value; buildArch(); } });
+  const st = Lib.mode === 'account' ? Lib.unread ? tr('L’account non risponde: vedi la copia di questo browser') : Lib.failed && Lib.pending ? tr('{0} modifiche al sicuro qui, in attesa della rete', Lib.pending) : Lib.pending ? tr('Salvo nel tuo account') : tr('Salvato nel tuo account') : GranaNative ? tr('Salvato su questo Mac') : Lib.mode === 'locale' ? tr('Salvato solo in questo browser') : tr('Mi collego al tuo account');
+  const addB = el('button', { class: 'add', onclick: () => openPop(addB, newFolder(f => showArch('r:' + f)), null, true) }, tr('Nuova raccolta'));
+  root.replaceChildren(el('nav', { 'aria-label': tr('Sezioni dell’archivio') }, nav('tutti', tr('Tutti'), live.length), nav('preferiti', tr('Preferiti'), live.filter(i => i.fav).length + favs.length), nav('cronologia', tr('Cronologia'), hist.length), nav('immagini', tr('Immagini'), pics.length), nav('cestino', tr('Cestino'), dead.length), el('h3', {}, tr('Raccolte')), folders.map(f => nav('r:' + f, f, live.filter(i => i.folder === f).length)), addB,
+      el('div', { class: 'foot' }, el('p', {}, st), el('button', { class: 'add', onclick: backup, title: tr('Un solo file con gradienti, raccolte, preferiti e immagini') }, tr('Scarica una copia')), el('button', { class: 'add', onclick: () => $('fjson').click() }, tr('Importa un file')))),
+    el('div', { class: 'main' }, el('header', {}, el('h2', {}, title), q, ['tutti'].includes(arch) || fol ? seg(tr('Ordina'), [['data', tr('Recenti')], ['nome', tr('Nome')]], () => ui.sort || 'data', v => { ui.sort = v; saveUi(); buildArch(); }) : null, acts, el('button', { class: 'ic', title: tr('Chiudi (Esc)'), 'aria-label': tr('Chiudi l’archivio'), onclick: () => showArch(null) }, svg(X))), el('div', { class: 'list' }, body.filter(Boolean))));
   root.querySelector('.list').scrollTop = y; if (af) { const n = $('aq'); n.focus(); n.setSelectionRange(caret, caret); }
 }
 
@@ -852,12 +854,12 @@ function buildArch(fresh) {
 const dataUrl = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
 const fromUrl = u => { const [h, b] = u.split(','), t = /^data:(image\/(?:png|jpeg|webp));base64$/.exec(h); if (!t) throw new Error('immagine'); return new Blob([Uint8Array.from(atob(b), c => c.charCodeAt(0))], { type: t[1] }); };
 async function packImgs(ids) { const o = {}; let miss = 0; for (const id of new Set(ids.filter(Boolean))) try { o[id] = { name: Lib.pics().find(p => p.id === id)?.name || '', data: await dataUrl(await Lib.getImage(id)) }; } catch { miss++; } return [o, miss]; }
-async function unpackImgs(o) { const map = {}; for (const [id, v] of Object.entries(o || {})) try { const b = fromUrl(v.data); const f = new File([b], (v.name || 'Immagine') + '.img', { type: b.type }); map[id] = (await Lib.addImage(f)).id; } catch {} return map; }
+async function unpackImgs(o) { const map = {}; for (const [id, v] of Object.entries(o || {})) try { const b = fromUrl(v.data); const f = new File([b], (v.name || tr('Immagine')) + '.img', { type: b.type }); map[id] = (await Lib.addImage(f)).id; } catch {} return map; }
 const reImg = (d, map) => d?.img?.id && map[d.img.id] ? { ...d, img: { ...d.img, id: map[d.img.id] } } : d;
-async function saveProject() { const [immagini, miss] = await packImgs([D.img.id]); if (await deliver(new Blob([JSON.stringify(D.img.id ? { ...D, immagini } : D)], { type: 'application/json' }), fname(GranaNative ? 'grana' : 'json'))) toast(miss ? 'Progetto salvato, ma senza l’immagine di sfondo: qui non è disponibile' : 'Progetto salvato'); }
+async function saveProject() { const [immagini, miss] = await packImgs([D.img.id]); if (await deliver(new Blob([JSON.stringify(D.img.id ? { ...D, immagini } : D)], { type: 'application/json' }), fname(GranaNative ? 'grana' : 'json'))) toast(miss ? tr('Progetto salvato, ma senza l’immagine di sfondo: qui non è disponibile') : tr('Progetto salvato')); }
 async function backup() {
-  toast('Preparo la copia'); const it = Lib.items(), [immagini, miss] = await packImgs(it.map(i => i.doc.img.id)), d = new Date(), o = { grana: 'archivio', v: 1, items: it.map(({ json, ...r }) => r), preferiti: Lib.favs(), raccolte: Lib.folders(), immagini };
-  if (await deliver(new Blob([JSON.stringify(o)], { type: 'application/json' }), `archivio-grana-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`)) toast(`Copia salvata: ${it.length === 1 ? 'un gradiente' : it.length + ' gradienti'}` + (miss ? `, ${miss} immagini non disponibili` : ''));
+  toast(tr('Preparo la copia')); const it = Lib.items(), [immagini, miss] = await packImgs(it.map(i => i.doc.img.id)), d = new Date(), o = { grana: 'archivio', v: 1, items: it.map(({ json, ...r }) => r), preferiti: Lib.favs(), raccolte: Lib.folders(), immagini };
+  if (await deliver(new Blob([JSON.stringify(o)], { type: 'application/json' }), `${tr('archivio-grana')}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`)) toast((it.length === 1 ? tr('Copia salvata: un gradiente') : tr('Copia salvata: {0} gradienti', it.length)) + (miss ? ' · ' + tr('{0} immagini non disponibili', miss) : ''));
 }
 async function openJson(f) {
   try {
@@ -865,62 +867,63 @@ async function openJson(f) {
     if (j.grana === 'archivio' && Array.isArray(j.items)) { // si aggiunge, non si sostituisce: vince sempre la versione più recente
       let n = 0; for (const r of j.items) { if (typeof r?.id !== 'string' || !/^[\w-]{1,60}$/.test(r.id) || !r.doc?.type) continue; const o = Lib.item(r.id); if (o && o.ts >= (+r.ts || 0)) continue; Lib.save(r.id, normalize(reImg(r.doc, map)), {}); Lib.patch(r.id, { ts: +r.ts || Date.now(), made: +r.made || Date.now(), fav: r.fav ? 1 : 0, folder: typeof r.folder === 'string' ? r.folder.slice(0, 40) : '', del: +r.del || 0 }); n++; }
       for (const m of j.preferiti || []) if (PRESETS.some(p => p.name === m) && !Lib.favs().includes(m)) Lib.fav(m); for (const r of j.raccolte || []) if (typeof r === 'string' && r && !Lib.folders().includes(r)) Lib.addFolder(r.slice(0, 40));
-      showArch('tutti'); return toast(n ? `${n === 1 ? 'Un gradiente importato' : n + ' gradienti importati'}` : 'Era già tutto in archivio');
+      showArch('tutti'); return toast(!n ? tr('Era già tutto in archivio') : n === 1 ? tr('Un gradiente importato') : tr('{0} gradienti importati', n));
     }
-    if (!j.type) throw 0; if (arch) showArch(null); load(reImg(j, map)); toast(`“${D.name}” aperto`);
-  } catch (e) { console.error(e); toast('Questo file non è un progetto né una copia di Grana'); }
+    if (!j.type) throw 0; if (arch) showArch(null); load(reImg(j, map)); toast(tr('“{0}” aperto', D.name));
+  } catch (e) { console.error(e); toast(tr('Questo file non è un progetto né una copia di Grana')); }
 }
 
 /* ---------- esportazione ---------- */
 let dl = null, dlReady = !window.claude?.use;
-const fname = (ext, w = Math.round(D.w * ui.exp.scale), h = Math.round(D.h * ui.exp.scale)) => (D.name.normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'gradiente') + (/json|grana/.test(ext) ? '' : `-${w}x${h}`) + '.' + ext;
+const fname = (ext, w = Math.round(D.w * ui.exp.scale), h = Math.round(D.h * ui.exp.scale)) => fileName(D.name) + (/json|grana/.test(ext) ? '' : `-${w}x${h}`) + '.' + ext;
 async function deliver(blob, filename) {
-  if (GranaNative) { try { const p = await GranaNative.save(blob, filename); if (!p) toast('Esportazione annullata'); return !!p; } catch (e) { toast('Salvataggio non riuscito: ' + (e?.message || e)); return false; } }
+  if (GranaNative) { try { const p = await GranaNative.save(blob, filename); if (!p) toast(tr('Esportazione annullata')); return !!p; } catch (e) { toast(tr('Salvataggio non riuscito: {0}', e?.message || e)); return false; } }
   if (window.claude?.use) {
     if (!dlReady) dl = await Promise.race([window.claude.use('downloads'), new Promise(r => setTimeout(() => r(null), 8000))]).catch(() => null);
-    if (!dl) { toast('Qui non è possibile scaricare file. Apri l’artefatto su claude.ai con il tuo account'); return false; }
+    if (!dl) { toast(tr('Qui non è possibile scaricare file. Apri l’artefatto su claude.ai con il tuo account')); return false; }
     try { await dl.save({ filename, data: blob }); return true; } catch (e) {
-      const m = { declined: 'Esportazione annullata', rate_limited: 'C’è già una richiesta di salvataggio aperta. Riprova tra poco', too_large: 'File troppo grande: riduci la scala', host_unavailable: 'Questa app non può salvare file. Apri l’artefatto nel browser', extension_not_enabled: 'Questo formato non è disponibile qui', rejected_extension: 'Questo formato non è disponibile qui' }[e?.code]; toast(m || 'Salvataggio non riuscito'); return false;
+      const m = { declined: tr('Esportazione annullata'), rate_limited: tr('C’è già una richiesta di salvataggio aperta. Riprova tra poco'), too_large: tr('File troppo grande: riduci la scala'), host_unavailable: tr('Questa app non può salvare file. Apri l’artefatto nel browser'), extension_not_enabled: tr('Questo formato non è disponibile qui'), rejected_extension: tr('Questo formato non è disponibile qui') }[e?.code]; toast(m || tr('Salvataggio non riuscito')); return false;
     }
   }
   const a = el('a', { href: URL.createObjectURL(blob), download: filename }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3e4); return true;
 }
 let busy = false;
 async function runExport() {
-  if (busy) return; busy = true; const b = goBtn, lab = b.firstChild, t = lab.textContent, bar = el('i'), snap = clone(D), e = { ...ui.exp, pose }; b.disabled = true; b.append(bar); lab.textContent = 'Preparo il file';
+  if (busy) return; busy = true; const b = goBtn, lab = b.firstChild, t = lab.textContent, bar = el('i'), snap = clone(D), e = { ...ui.exp, pose }; b.disabled = true; b.append(bar); lab.textContent = tr('Preparo il file');
   try {
-    if (snap.img.id) await loadImg(snap.img.id); const blob = await makeFile(engine, snap, e, k => bar.style.setProperty('--k', k)); lab.textContent = 'Conferma il salvataggio';
-    if (await deliver(blob, fname(e.format)) && logged('Esportato ' + FORMATS[e.format].name, snap)) toast(`${FORMATS[e.format].name} esportato, ${num(blob.size / 1e6, 1)} MB`);
-  } catch (x) { toast({ formato: 'Qui non riesco a scrivere WebP a questa misura. Usa PNG o JPG', float: 'Questa scheda video non supporta l’export a 16 bit. Usa PNG', memoria: 'Memoria insufficiente per questa misura: riduci la scala' }[x.message] || 'Esportazione non riuscita: riduci la scala e riprova'); }
+    if (snap.img.id) await loadImg(snap.img.id); const blob = await makeFile(engine, snap, e, k => bar.style.setProperty('--k', k)); lab.textContent = tr('Conferma il salvataggio');
+    if (await deliver(blob, fname(e.format)) && logged('Esportato ' + FORMATS[e.format].name, snap)) toast(tr('{0} esportato, {1} MB', FORMATS[e.format].name, num(blob.size / 1e6, 1)));
+  } catch (x) { toast({ formato: tr('Qui non riesco a scrivere WebP a questa misura. Usa PNG o JPG'), float: tr('Questa scheda video non supporta l’export a 16 bit. Usa PNG'), memoria: tr('Memoria insufficiente per questa misura: riduci la scala') }[x.message] || tr('Esportazione non riuscita: riduci la scala e riprova')); }
   busy = false; b.disabled = false; bar.remove(); lab.textContent = t; dirty();
 }
 async function copyImage() {
   if (busy) return; busy = true; const s = Math.min(1, Math.sqrt(16e6 / (D.w * D.h)));
-  try { if (GranaNative) await GranaNative.copyPNG(await makeFile(engine, clone(D), { format: 'png', scale: s, pose })); else await navigator.clipboard.write([new ClipboardItem({ 'image/png': makeFile(engine, clone(D), { format: 'png', scale: s, pose }) })]); toast('PNG copiato negli appunti'); } catch { toast('Il browser qui non permette di copiare immagini: usa Esporta PNG'); }
+  try { if (GranaNative) await GranaNative.copyPNG(await makeFile(engine, clone(D), { format: 'png', scale: s, pose })); else await navigator.clipboard.write([new ClipboardItem({ 'image/png': makeFile(engine, clone(D), { format: 'png', scale: s, pose }) })]); toast(tr('PNG copiato negli appunti')); } catch { toast(tr('Il browser qui non permette di copiare immagini: usa Esporta PNG')); }
   busy = false; dirty();
 }
 
 /* ---------- avvio ---------- */
-const shortcuts = () => el('div', {}, el('h3', {}, 'Scorciatoie'), [['Variante', 'R'], ['Riproduci o ferma', 'P'], ['Maniglie', 'H'], ['Senza texture, tieni premuto', 'T'], ['Adatta alla finestra', '0'], ['Pixel reali, 100%', '1'], ['Aggiungi un punto', 'Doppio clic'], ['Duplica un punto', 'Alt + trascina'], ['Rimuovi il punto', 'Canc'], ['Sposta la vista', 'Spazio + trascina'], ['Zoom', '⌘ + rotella'], ['Regolazione fine', '⇧ + trascina etichetta'], ['Salva', '⌘S'], ['Archivio', 'A']].map(([a, b]) => el('div', { class: 'opt', style: 'padding:0;background:none;height:26px' }, a, el('small', {}, b))));
+const shortcuts = () => el('div', {}, el('h3', {}, tr('Scorciatoie')), [[tr('Variante'), 'R'], [tr('Riproduci o ferma'), 'P'], [tr('Maniglie'), 'H'], [tr('Senza texture, tieni premuto'), 'T'], [tr('Adatta alla finestra'), '0'], [tr('Pixel reali, 100%'), '1'], [tr('Aggiungi un punto'), tr('Doppio clic')], [tr('Duplica un punto'), tr('Alt + trascina')], [tr('Rimuovi il punto'), tr('Canc')], [tr('Sposta la vista'), tr('Spazio + trascina')], [tr('Zoom'), tr('⌘ + rotella')], [tr('Regolazione fine'), tr('⇧ + trascina etichetta')], [tr('Salva'), '⌘S'], [tr('Archivio'), 'A']].map(([a, b]) => el('div', { class: 'opt', style: 'padding:0;background:none;height:26px' }, a, el('small', {}, b))),
+  !GranaNative && [el('h3', {}, tr('Lingua')), [[null, tr('Come il sistema')], ...LINGUE].map(([k, n]) => el('button', { class: 'opt', role: 'menuitemradio', 'aria-checked': Lingua.chosen === k, onclick: () => { commit(); if (Lingua.chosen !== k) Lib.keepNow().then(() => Lingua.set(k)); } }, n))]);
 function wire() {
   $('undo').onclick = () => go(-1); $('redo').onclick = () => go(1); $('vary').onclick = vary;
-  $('varyopt').onclick = toggle($('varyopt'), () => el('div', {}, el('h3', {}, 'Cosa cambia a ogni variante'), [['colori', 'Colori'], ['forma', 'Forma'], ['texture', 'Texture']].map(([k, n]) => { const b = el('button', { class: 'sw', role: 'switch', 'aria-label': n, 'aria-checked': ui.vary[k], onclick: () => { ui.vary[k] = !ui.vary[k]; b.setAttribute('aria-checked', ui.vary[k]); saveUi(); } }); return el('div', { class: 'opt', style: 'padding:0;background:none' }, n, b); })));
+  $('varyopt').onclick = toggle($('varyopt'), () => el('div', {}, el('h3', {}, tr('Cosa cambia a ogni variante')), [['colori', tr('Colori')], ['forma', tr('Forma')], ['texture', tr('Texture')]].map(([k, n]) => { const b = el('button', { class: 'sw', role: 'switch', 'aria-label': n, 'aria-checked': ui.vary[k], onclick: () => { ui.vary[k] = !ui.vary[k]; b.setAttribute('aria-checked', ui.vary[k]); saveUi(); } }); return el('div', { class: 'opt', style: 'padding:0;background:none' }, n, b); })));
   $('size').onclick = toggle($('size'), sizePop); $('arch-btn').onclick = () => showArch(arch ? null : 'tutti'); $('save').onclick = () => save(); $('saveopt').onclick = toggle($('saveopt'), savePop);
-  const dn = $('docname'); dn.oninput = () => { D.name = dn.value || 'Senza titolo'; }; dn.onblur = () => { dn.value = D.name; commit(); }; dn.onkeydown = e => e.key === 'Enter' && dn.blur();
+  const dn = $('docname'); dn.oninput = () => { D.name = dn.value || tr('Senza titolo'); }; dn.onblur = () => { dn.value = D.name; commit(); }; dn.onkeydown = e => e.key === 'Enter' && dn.blur();
   $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.t); };
   $('tabs').onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { const k = Object.keys(TABS); showTab(k[(k.indexOf(tab) + d + k.length) % k.length]); $('tabs').children[k.indexOf(tab)].focus(); } };
   const c = () => [stage.clientWidth / 2, stage.clientHeight / 2]; $('zin').onclick = () => zoomAt(1.25, ...c()); $('zout').onclick = () => zoomAt(.8, ...c()); $('zval').onclick = () => view.fit ? zoom100() : zoomFit();
   $('play').onclick = () => setPlay(!playing);
   $('hands').onclick = () => { if (playing) { setPlay(false); showH = true; } else showH = !showH; $('hands').setAttribute('aria-pressed', showH); dirty(); };
   const cmp = $('cmp'), hold = on => { bare = on; cmp.classList.toggle('on', on); dirty(); }; cmp.onpointerdown = e => { cmp.setPointerCapture(e.pointerId); hold(true); }; cmp.onpointerup = cmp.onpointercancel = () => hold(false);
-  const S = [['auto', '', 'Come il tema'], ['#0b0b0b', '#0b0b0b', 'Nero'], ['#777777', '#777777', 'Grigio medio'], ['#ffffff', '#ffffff', 'Bianco']], sb = $('surround'), setS = v => { ui.surround = v; saveUi(); stage.style.background = v === 'auto' ? '' : v; [...sb.children].forEach((b, i) => b.setAttribute('aria-checked', S[i][0] === v)); };
-  sb.append(...S.map(([v, c, n]) => el('button', { role: 'radio', title: 'Sfondo di lavoro: ' + n.toLowerCase(), 'aria-label': n, onclick: () => setS(v) }, el('i', { style: 'background:' + (c || 'linear-gradient(135deg,#fff 50%,#222 50%)') })))); setS(ui.surround);
-  const hb = el('button', { class: 'ic', title: 'Scorciatoie', 'aria-label': 'Scorciatoie' }, svg('M3 5.500h12v7H3zM5.500 8h.01M8 8h.01M10.500 8h.01M13 8h.01M6.500 10.500h5')); hb.onclick = toggle(hb, shortcuts); $('dock').append(hb);
+  const S = [['auto', '', tr('Come il tema')], ['#0b0b0b', '#0b0b0b', tr('Nero')], ['#777777', '#777777', tr('Grigio medio')], ['#ffffff', '#ffffff', tr('Bianco')]], sb = $('surround'), setS = v => { ui.surround = v; saveUi(); stage.style.background = v === 'auto' ? '' : v; [...sb.children].forEach((b, i) => b.setAttribute('aria-checked', S[i][0] === v)); };
+  sb.append(...S.map(([v, c, n]) => el('button', { role: 'radio', title: tr('Sfondo di lavoro: {0}', n), 'aria-label': n, onclick: () => setS(v) }, el('i', { style: 'background:' + (c || 'linear-gradient(135deg,#fff 50%,#222 50%)') })))); setS(ui.surround);
+  const hb = el('button', { class: 'ic', title: tr('Scorciatoie'), 'aria-label': tr('Scorciatoie') }, svg('M3 5.500h12v7H3zM5.500 8h.01M8 8h.01M10.500 8h.01M13 8h.01M6.500 10.500h5')); hb.onclick = toggle(hb, shortcuts); $('dock').append(hb);
   $('fimg').onchange = e => { const f = e.target.files[0]; if (f) fromImage(f); e.target.value = ''; }; $('fbg').onchange = e => { const f = e.target.files[0]; if (f) setBg(f); e.target.value = ''; }; $('fjson').onchange = e => { const f = e.target.files[0]; if (f) openJson(f); e.target.value = ''; };
   const drop = $('dropmsg'), zone = e => { const [a, b] = drop.children, r = b.getBoundingClientRect(), on = !b.hidden && e.clientX >= r.left; a.classList.toggle('on', !on); b.classList.toggle('on', on); return on; };
-  addEventListener('dragover', e => { if (![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); if (arch) return; const js = /json/.test(e.dataTransfer.items[0]?.type || ''); if (drop.hidden) { drop.hidden = false; drop.children[1].hidden = js; drop.children[0].textContent = js ? 'Rilascia per aprire il progetto' : 'Usa come immagine di sfondo'; } zone(e); });
+  addEventListener('dragover', e => { if (![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); if (arch) return; const js = /json/.test(e.dataTransfer.items[0]?.type || ''); if (drop.hidden) { drop.hidden = false; drop.children[1].hidden = js; drop.children[0].textContent = js ? tr('Rilascia per aprire il progetto') : tr('Usa come immagine di sfondo'); } zone(e); });
   addEventListener('dragleave', e => { if (!e.relatedTarget) drop.hidden = true; });
-  addEventListener('drop', e => { if (![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); const cols = !drop.hidden && zone(e); drop.hidden = true; const f = e.dataTransfer.files[0]; if (!f) return; if (/json/.test(f.type + f.name)) openJson(f); else if (arch) toast('Apri un gradiente, poi trascina qui l’immagine'); else cols ? fromImage(f) : setBg(f); });
+  addEventListener('drop', e => { if (![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); const cols = !drop.hidden && zone(e); drop.hidden = true; const f = e.dataTransfer.files[0]; if (!f) return; if (/json/.test(f.type + f.name)) openJson(f); else if (arch) toast(tr('Apri un gradiente, poi trascina qui l’immagine')); else cols ? fromImage(f) : setBg(f); });
   addEventListener('paste', e => { const f = [...e.clipboardData.files].find(f => /^image/.test(f.type)); if (f && !arch) { e.preventDefault(); setBg(f); } });
   addEventListener('keydown', e => {
     const f = /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range', m = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
@@ -941,9 +944,10 @@ function wire() {
 }
 
 function start(h) {
-  try { engine = new Engine($('gl')); } catch (e) { console.error(e); const f = $('fatal'); f.hidden = false; f.textContent = 'Questo browser non riesce ad avviare la grafica WebGL 2. Prova con una versione aggiornata di Chrome, Safari o Firefox, con l’accelerazione hardware attiva.'; }
+  Lingua.page();
+  try { engine = new Engine($('gl')); } catch (e) { console.error(e); const f = $('fatal'); f.hidden = false; f.textContent = tr('Questo browser non riesce ad avviare la grafica WebGL 2. Prova con una versione aggiornata di Chrome, Safari o Firefox, con l’accelerazione hardware attiva.'); }
   engine && (engine.onrestore = () => { cache.clear(); build(); dirty(); });
-  D = normalize(h?.doc || mem.get('draft', null) || PRESETS[0]); curId = mem.get('cur', null); baseJ = mem.get('base', '') || Lib.strip(D); if (!TABS[tab]) tab = 'gradiente';
+  D = normalize(h?.doc || mem.get('draft', null) || fromModel(PRESETS[0])); curId = mem.get('cur', null); baseJ = mem.get('base', '') || Lib.strip(D); if (!TABS[tab]) tab = 'gradiente';
   if (!engine) return; ready = Lib.init(libChanged); wire(); syncPlay(); needImg(); commit(); build(); dirty();
   setInterval(() => stash(true), 120000); addEventListener('visibilitychange', () => { if (document.hidden) stash(true); });
   if (window.claude?.use) { window.claude.use('downloads').then(d => { dl = d; dlReady = true; }).catch(() => { dlReady = true; }); }

@@ -60,6 +60,9 @@ function pdf(jpg, W, H, dpi) {
   return new Blob(parts, { type: 'application/pdf' });
 }
 
+// il nome del gradiente come nome di file: restano lettere e cifre di qualsiasi alfabeto
+const fileName = n => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[^\p{L}\p{N}_\s-]/gu, '').trim().replace(/\s+/g, '-').toLowerCase() || 'grana';
+
 const FORMATS = {
   png: { name: 'PNG', q: false, max: 120e6 }, jpg: { name: 'JPG', q: true, max: 120e6 }, webp: { name: 'WebP', q: true, max: 120e6 },
   tiff: { name: 'TIFF', q: false, max: 36e6 }, pdf: { name: 'PDF', q: true, max: 120e6 },

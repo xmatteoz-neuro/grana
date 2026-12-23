@@ -1,5 +1,5 @@
 // Controlli veloci prima di costruire: sintassi, nomi unici, e tools.json allineato a tipi e categorie.
-import { readFileSync, readdirSync } from 'node:fs'; import vm from 'node:vm';
+import { readFileSync, readdirSync } from 'node:fs'; import vm from 'node:vm'; import { controlla } from './lingue.mjs';
 const web = new URL('../web/', import.meta.url), read = f => readFileSync(new URL(f, web), 'utf8'), bad = [];
 for (const f of readdirSync(web).filter(f => f.endsWith('.js'))) new vm.Script(read(f), { filename: f });
 const c = vm.createContext({ console }); const { ENUM, GALLERY, PRESETS, FX0, FORMATS } = vm.runInContext(read('presets.js') + '\n' + read('export.js') + ';({ ENUM, GALLERY, PRESETS, FX0, FORMATS })', c);
@@ -10,4 +10,5 @@ same('cerca_modelli.categoria', GALLERY.map(g => g[0]), tools.cerca_modelli.inpu
 same('esporta_immagine.formato', Object.keys(FORMATS), tools.esporta_immagine.inputSchema.properties.formato.enum);
 const agent = read('agent.js'); for (const t in tools) if (!new RegExp(`async ${t}\\(`).test(agent)) bad.push(`agent.js non ha ${t}`);
 for (const n of new Set(names.filter((n, i) => names.indexOf(n) !== i))) bad.push(`due modelli si chiamano “${n}”: i preferiti usano il nome`);
-if (bad.length) { console.error(bad.join('\n')); process.exit(1); } console.log(`Tutto a posto: ${names.length} modelli, ${ENUM.type.length} tipi, ${Object.keys(FX0).length} effetti, ${Object.keys(tools).length} strumenti MCP`);
+bad.push(...controlla()); // ogni testo ha la sua traduzione
+if (bad.length) { console.error(bad.join('\n')); process.exit(1); } console.log(`Tutto a posto: ${names.length} modelli, ${ENUM.type.length} tipi, ${Object.keys(FX0).length} effetti, ${Object.keys(tools).length} strumenti MCP, 8 lingue`);

@@ -42,9 +42,11 @@ final class Editor: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithReply,
     private func load() {
         ready = false; let u = web.configuration.userContentController; u.removeAllUserScripts()
         let p = (try? JSONEncoder().encode(store.prefs)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
-        u.addUserScript(WKUserScript(source: "window.__granaPrefs = \(p)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        u.addUserScript(WKUserScript(source: "window.__granaPrefs = \(p); window.__granaLingua = '\(Lingua.code)'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web.load(URLRequest(url: URL(string: "grana://app/index.html")!))
     }
+
+    func reload() { flush { self.load() } } // per cambiare lingua: il lavoro aperto riparte dalle preferenze
 
     // MARK: finestra
 
@@ -122,7 +124,7 @@ final class Editor: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithReply,
             case "end": replyHandler(try store.end(s("id"), replacing: panels.remove(s("id")) != nil), nil)
             case "abort": panels.remove(s("id")); store.abort(s("id")); replyHandler(nil, nil)
             case "copyPNG":
-                guard let d = Data(base64Encoded: s("data")) else { throw Oops("immagine non valida") }
+                guard let d = Data(base64Encoded: s("data")) else { throw Oops(tr("Immagine non valida")) }
                 let p = NSPasteboard.general; p.clearContents(); p.setData(d, forType: .png); if let t = NSImage(data: d)?.tiffRepresentation { p.setData(t, forType: .tiff) }; replyHandler(nil, nil)
             case "drag": if let e = mouseDown, NSEvent.pressedMouseButtons & 1 == 1 { window.performDrag(with: e) }; replyHandler(nil, nil)
             case "titleDouble":
@@ -139,7 +141,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationWillFinishLaunching(_ n: Notification) {
         if let other = NSRunningApplication.runningApplications(withBundleIdentifier: Paths.bundleID).first(where: { $0 != .current }), ProcessInfo.processInfo.environment["GRANA_DATI"] == nil { other.activate(); exit(0) } // due Grana aperte si pesterebbero l'archivio
-        do { editor = Editor(try Store()) } catch { let a = NSAlert(); a.messageText = "Grana non riesce ad aprire la sua cartella"; a.informativeText = error.localizedDescription; a.runModal(); exit(1) }
+        Lingua.load()
+        do { editor = Editor(try Store()) } catch { let a = NSAlert(); a.messageText = tr("Grana non riesce ad aprire la sua cartella"); a.informativeText = error.localizedDescription; a.runModal(); exit(1) }
         server = AgentServer { [unowned self] in editor.agent($0, $1, $2) }
         let f = editor.onReady; editor.onReady = { [unowned self] in f?(); server.start() }
         NSApp.mainMenu = menu()
@@ -154,15 +157,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     // MARK: menu
 
     @objc func cmd(_ i: NSMenuItem) { let p = (i.representedObject as! String).split(separator: ":", maxSplits: 1).map(String.init); editor.command(p[0], p.count > 1 ? "'\(p[1])'" : nil) }
+    @objc func language(_ i: NSMenuItem) { let c = i.representedObject as? String; guard c != Lingua.chosen else { return }
+        editor.web.evaluateJavaScript("GranaApp.busy") { [self] busy, _ in // a metà di un'esportazione si aspetta: ricaricare la butterebbe via
+            if busy as? Bool == true { NSSound.beep(); return }; Lingua.choose(c); NSApp.mainMenu = menu(); editor.reload()
+        }
+    }
     @objc func showWindow() { editor.show() }
     @objc func showData() { NSWorkspace.shared.open(editor.store.root) }
     func validateMenuItem(_ i: NSMenuItem) -> Bool { true }
-    @objc func about() { NSApp.orderFrontStandardAboutPanel(options: [.credits: NSAttributedString(string: "Gradienti con grana, texture e materiali.\nCarattere Archivo, licenza OFL.", attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: { let p = NSMutableParagraphStyle(); p.alignment = .center; return p }()])]) }
+    @objc func about() { NSApp.orderFrontStandardAboutPanel(options: [.credits: NSAttributedString(string: tr("Gradienti con grana, texture e materiali.\nCarattere Archivo, licenza OFL."), attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: { let p = NSMutableParagraphStyle(); p.alignment = .center; return p }()])]) }
     @objc func connect() {
         let tool = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/grana-mcp").path, a = NSAlert()
-        a.messageText = "Collega Grana ai tuoi agenti"
-        a.informativeText = "Grana ha un server MCP sul tuo Mac. Per Claude Code copia il comando e incollalo nel Terminale; per Claude Desktop e gli altri copia la configurazione e aggiungila ai loro server MCP.\n\nPoi basta chiedere: se Grana è chiusa, si apre da sola."
-        a.addButton(withTitle: "Copia il comando"); a.addButton(withTitle: "Copia la configurazione"); a.addButton(withTitle: "Chiudi")
+        a.messageText = tr("Collega Grana ai tuoi agenti")
+        a.informativeText = tr("Grana ha un server MCP sul tuo Mac. Per Claude Code copia il comando e incollalo nel Terminale; per Claude Desktop e gli altri copia la configurazione e aggiungila ai loro server MCP.\n\nPoi basta chiedere: se Grana è chiusa, si apre da sola.")
+        a.addButton(withTitle: tr("Copia il comando")); a.addButton(withTitle: tr("Copia la configurazione")); a.addButton(withTitle: tr("Chiudi"))
         let r = a.runModal(), p = NSPasteboard.general
         if r == .alertFirstButtonReturn { p.clearContents(); p.setString("claude mcp add --scope user grana -- \"\(tool)\"", forType: .string) }
         if r == .alertSecondButtonReturn { p.clearContents(); p.setString("{\n  \"mcpServers\": {\n    \"grana\": { \"command\": \"\(tool)\" }\n  }\n}", forType: .string) }
@@ -173,12 +181,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         func sub(_ t: String, _ items: [NSMenuItem]) -> NSMenu { let i = NSMenuItem(), m = NSMenu(title: t); m.items = items; i.submenu = m; bar.addItem(i); return m }
         func c(_ t: String, _ name: String, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem { let i = NSMenuItem(title: t, action: #selector(cmd), keyEquivalent: key); i.keyEquivalentModifierMask = mods; i.target = self; i.representedObject = name; return i }
         func s(_ t: String, _ a: Selector, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command, _ target: AnyObject? = nil) -> NSMenuItem { let i = NSMenuItem(title: t, action: a, keyEquivalent: key); i.keyEquivalentModifierMask = mods; i.target = target; return i }
-        let line = { NSMenuItem.separator() }, services = NSMenuItem(title: "Servizi", action: nil, keyEquivalent: ""); services.submenu = NSMenu(); NSApp.servicesMenu = services.submenu
-        _ = sub("Grana", [s("Informazioni su Grana", #selector(about), "", .command, self), line(), s("Collega agli agenti…", #selector(connect), "", .command, self), s("Mostra i dati nel Finder", #selector(showData), "", .command, self), line(), services, line(), s("Nascondi Grana", #selector(NSApplication.hide), "h"), s("Nascondi altre", #selector(NSApplication.hideOtherApplications), "h", [.command, .option]), s("Mostra tutte", #selector(NSApplication.unhideAllApplications)), line(), s("Esci da Grana", #selector(NSApplication.terminate), "q")])
-        _ = sub("File", [c("Apri progetto o copia…", "open", "o"), c("Immagine di sfondo…", "image", "i", [.command, .shift]), line(), c("Salva nell’archivio", "save", "s"), c("Salva come nuovo", "saveAs", "s", [.command, .shift]), c("Salva progetto su disco…", "project"), c("Copia di sicurezza dell’archivio…", "backup"), line(), c("Esporta…", "export", "e"), c("Copia immagine", "copyImage", "c", [.command, .shift]), line(), s("Chiudi finestra", #selector(NSWindow.performClose), "w")])
-        _ = sub("Modifica", [c("Annulla", "undo", "z"), c("Ripeti", "redo", "z", [.command, .shift]), line(), s("Taglia", #selector(NSText.cut), "x"), s("Copia", #selector(NSText.copy(_:)), "c"), s("Incolla", #selector(NSText.paste), "v"), s("Seleziona tutto", #selector(NSText.selectAll), "a"), line(), c("Genera variante", "vary", "r")])
-        _ = sub("Vista", [c("Archivio", "archive", "l"), line()] + [("Modelli", "modelli"), ("Gradiente", "gradiente"), ("Texture", "texture"), ("Movimento", "movimento"), ("Esporta", "esporta")].enumerated().map { c($1.0, "tab:" + $1.1, "\($0 + 1)") } + [line(), c("Riproduci o ferma", "play", "p"), c("Mostra o nascondi le maniglie", "hands"), line(), c("Ingrandisci", "zin", "+"), c("Riduci", "zout", "-"), c("Adatta alla finestra", "fit", "0"), c("Pixel reali", "full", "0", [.command, .option]), line(), s("A tutto schermo", #selector(NSWindow.toggleFullScreen), "f", [.command, .control])])
-        NSApp.windowsMenu = sub("Finestra", [s("Riduci a icona", #selector(NSWindow.performMiniaturize), "m"), s("Ridimensiona", #selector(NSWindow.performZoom)), line(), s("Mostra Grana", #selector(showWindow), "", .command, self)])
+        func lang(_ code: String?, _ t: String, _ on: Bool) -> NSMenuItem { let i = NSMenuItem(title: t, action: #selector(language), keyEquivalent: ""); i.target = self; i.representedObject = code; i.state = on ? .on : .off; return i }
+        let line = { NSMenuItem.separator() }, services = NSMenuItem(title: tr("Servizi"), action: nil, keyEquivalent: ""); services.submenu = NSMenu(); NSApp.servicesMenu = services.submenu
+        let langs = NSMenuItem(title: tr("Lingua"), action: nil, keyEquivalent: ""), chosen = Lingua.chosen; langs.submenu = NSMenu()
+        langs.submenu!.items = [(nil as String?, tr("Come il sistema"))].map { lang($0.0, $0.1, chosen == nil) } + [line()] + Lingua.all.map { lang($0.0, $0.1, $0.0 == chosen) }
+        _ = sub("Grana", [s(tr("Informazioni su Grana"), #selector(about), "", .command, self), line(), s(tr("Collega agli agenti…"), #selector(connect), "", .command, self), s(tr("Mostra i dati nel Finder"), #selector(showData), "", .command, self), langs, line(), services, line(), s(tr("Nascondi Grana"), #selector(NSApplication.hide), "h"), s(tr("Nascondi altre"), #selector(NSApplication.hideOtherApplications), "h", [.command, .option]), s(tr("Mostra tutte"), #selector(NSApplication.unhideAllApplications)), line(), s(tr("Esci da Grana"), #selector(NSApplication.terminate), "q")])
+        _ = sub(tr("File|menu"), [c(tr("Apri progetto o copia…"), "open", "o"), c(tr("Immagine di sfondo…"), "image", "i", [.command, .shift]), line(), c(tr("Salva nell’archivio"), "save", "s"), c(tr("Salva come nuovo"), "saveAs", "s", [.command, .shift]), c(tr("Salva progetto su disco…"), "project"), c(tr("Copia di sicurezza dell’archivio…"), "backup"), line(), c(tr("Esporta…"), "export", "e"), c(tr("Copia immagine"), "copyImage", "c", [.command, .shift]), line(), s(tr("Chiudi finestra"), #selector(NSWindow.performClose), "w")])
+        _ = sub(tr("Modifica"), [c(tr("Annulla"), "undo", "z"), c(tr("Ripeti"), "redo", "z", [.command, .shift]), line(), s(tr("Taglia"), #selector(NSText.cut), "x"), s(tr("Copia"), #selector(NSText.copy(_:)), "c"), s(tr("Incolla"), #selector(NSText.paste), "v"), s(tr("Seleziona tutto"), #selector(NSText.selectAll), "a"), line(), c(tr("Genera variante"), "vary", "r")])
+        _ = sub(tr("Vista"), [c(tr("Archivio"), "archive", "l"), line()] + [("Modelli", "modelli"), ("Gradiente", "gradiente"), ("Texture", "texture"), ("Movimento", "movimento"), ("Esporta", "esporta")].enumerated().map { c(tr($1.0), "tab:" + $1.1, "\($0 + 1)") } + [line(), c(tr("Riproduci o ferma"), "play", "p"), c(tr("Mostra o nascondi le maniglie"), "hands"), line(), c(tr("Ingrandisci"), "zin", "+"), c(tr("Riduci"), "zout", "-"), c(tr("Adatta alla finestra"), "fit", "0"), c(tr("Pixel reali"), "full", "0", [.command, .option]), line(), s(tr("A tutto schermo"), #selector(NSWindow.toggleFullScreen), "f", [.command, .control])])
+        NSApp.windowsMenu = sub(tr("Finestra"), [s(tr("Riduci a icona"), #selector(NSWindow.performMiniaturize), "m"), s(tr("Ridimensiona"), #selector(NSWindow.performZoom)), line(), s(tr("Mostra Grana"), #selector(showWindow), "", .command, self)])
         return bar
     }
 }

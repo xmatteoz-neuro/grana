@@ -1,139 +1,146 @@
 <div align="center">
 
-<img src="docs/icona.png" width="148" alt="L'icona di Grana: un disco arancione granuloso su fondo avorio">
+<img src="docs/icona.png" width="148" alt="Grana's icon: a grainy orange disc on ivory">
 
 # Grana
 
-**Gradienti da toccare.**<br>
-Un editor per Mac di gradienti con grana, carta, metallo, plastica e vetro.
+**Gradients you can bend.**<br>
+A Mac editor for gradients with grain, paper, metal, plastic and glass.
 
-macOS 15 o successivo · Apple silicon · funziona senza rete
+macOS 15 or later · Apple silicon · works offline · 8 languages
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/app-scura.jpg">
-  <img src="docs/app-chiara.jpg" alt="La finestra di Grana: a sinistra un gradiente arancione con cinque maniglie, a destra i tipi di gradiente e i colori">
+  <img src="docs/app-chiara.jpg" alt="The Grana window: an orange gradient with five handles on the left, gradient types and colors on the right">
 </picture>
 
 </div>
 
-## Cosa fa
+## What it does
 
-Un gradiente liscio sembra uno schermo. Grana gli dà una superficie: la grana di una pellicola, la fibra della carta, i riflessi del cromo, una goccia di vetro che piega i colori sotto di sé.
+A smooth gradient looks like a screen. Grana gives it a surface: film grain, paper fiber, the reflections of chrome, a drop of glass that bends the colors beneath it.
 
-- **Trascini la luce.** I colori sono punti sul foglio: li sposti e il gradiente li segue.
-- **Sommi gli effetti.** Sono venti, su 27 tipi di gradiente, e ognuno ha i suoi comandi.
-- **Parti da un modello.** Ce ne sono 218 in 14 categorie. Di ognuno puoi prendere tutto, o solo i colori, la forma o la texture.
-- **Usi le tue immagini.** Una foto sullo sfondo prende grana, vetro e pixel insieme al gradiente.
-- **Ritrovi tutto.** L'Archivio tiene preferiti, raccolte, cronologia, versioni e cestino.
+- **Drag the light.** Colors are points on the canvas. Move them and the gradient follows.
+- **Stack effects.** There are 20, on 27 gradient types, each with its own controls.
+- **Start from a preset.** 218 in 14 categories. Take all of one, or only its colors, shape or texture.
+- **Bring your own images.** A photo in the background picks up grain, glass and pixels along with the gradient.
+- **Find everything again.** The Library keeps favorites, collections, history, versions and a trash.
 
-![Quattordici modelli in forma di dischi, da Oro fuso a Notte artica](docs/campionario.jpg)
+![Fourteen presets shown as discs](docs/campionario.jpg)
 
-## Materiali
+## Materials
 
-Cromo, lamiera satinata, stagnola, vinile, pluriball, madreperla. La luce arriva da dove decidi tu, e i riflessi prendono i colori del gradiente.
+Chrome, brushed metal, foil, vinyl, bubble wrap, nacre. You decide where the light comes from, and the reflections take the colors of the gradient.
 
-![Il pannello Texture con i materiali metallici e plastici, applicati al modello Mercurio](docs/texture.jpg)
+![The Texture panel with metal and plastic materials, applied to the Mercury preset](docs/texture.jpg)
 
-Lenti, gocce, capsule e barre di vetro si trascinano sul foglio.
+Lenses, drops, capsules and glass bars can be dragged around the canvas.
 
-![Una lente di vetro sopra un gradiente blu e arancione, accanto all'elenco dei modelli](docs/modelli.jpg)
+![A glass lens over a blue and orange gradient, next to the list of presets](docs/modelli.jpg)
 
-## Movimento
+## Motion
 
-Le animazioni si chiudono in un ciclo perfetto: l'ultimo fotogramma si ricuce al primo.
+Animations close into a perfect loop: the last frame meets the first.
 
-<div align="center"><img src="docs/ciclo.gif" width="100%" alt="Gocce di vetro che si muovono in ciclo su un gradiente viola, rosa e arancione"></div>
+<div align="center"><img src="docs/ciclo.gif" width="100%" alt="Glass drops moving in a loop over a purple, pink and orange gradient"></div>
 
-## Esportazione
+## Export
 
-| Per | Formati |
+| For | Formats |
 | --- | --- |
-| Schermo | PNG, JPG, WebP |
-| Stampa | TIFF a 16 bit, PDF |
-| Video e social | MP4, WebM, GIF |
+| Screen | PNG, JPG, WebP |
+| Print | 16-bit TIFF, PDF |
+| Video and social | MP4, WebM, GIF |
 
-## Chiedilo a parole
+## Just ask
 
-Grana ha un server MCP: un agente come Claude può cercare un modello, cambiarlo, guardare il risultato ed esportarlo. Ogni modifica compare nella finestra, e puoi annullarla.
+Grana has an MCP server, so an agent like Claude can find a preset, change it, look at the result and export it. Every change shows up in the window, and you can undo it.
 
-![Lo stesso gradiente dopo tre richieste: un disco di metallo blu, più caldo da tramonto, con sopra una lente](docs/agenti.jpg)
+![The same gradient after three requests: a disc of blue metal, like a sunset, with a lens on it](docs/agenti.jpg)
 
-Nell'app, menu Grana, «Collega agli agenti…» copia il comando pronto. Per Claude Code:
+In the app, Grana menu, “Connect to agents…” copies the command for you. For Claude Code:
 
 ```bash
 claude mcp add --scope user grana -- "/Applications/Grana.app/Contents/Helpers/grana-mcp"
 ```
 
 <details>
-<summary>Strumenti e sicurezza</summary>
+<summary>Tools and safety</summary>
 
-Se Grana è chiusa si apre da sola, in secondo piano. Gli strumenti: `cerca_modelli`, `stato`, `parametri`, `crea`, `modifica`, `varia`, `annulla`, `anteprima`, `sfondo`, `salva`, `archivio`, `apri`, `esporta_immagine`, `esporta_video`. Nessuno cancella dall'archivio o sovrascrive file. Senza indicazioni, le esportazioni vanno in `~/Pictures/Grana`.
+If Grana is closed it opens by itself, in the background. Tool names are Italian and never change: `cerca_modelli` (search presets), `stato` (current gradient), `parametri` (parameters and limits), `crea` (create), `modifica` (edit), `varia` (variation), `annulla` (undo), `anteprima` (preview), `sfondo` (background image), `salva` (save), `archivio` (library), `apri` (open), `esporta_immagine` and `esporta_video` (export). Their descriptions come in English, or in Italian if the app is in Italian.
 
-Il programmino parla con l'app attraverso un socket locale che solo l'utente può aprire. Niente passa dalla rete.
+None of them deletes from the library or overwrites files. Unless told otherwise, exports go to `~/Pictures/Grana`.
+
+The helper talks to the app over a local socket that only the user can open. Nothing goes through the network.
 
 </details>
 
-## Installare
+## Languages
 
-Servono Xcode e Node 22 (`.nvmrc`). Non ci sono dipendenze da scaricare.
+English, Italian, German, French, Spanish, Korean, Japanese and Simplified Chinese. Grana follows the system language. To pick another one: Grana menu, “Language”.
+
+## Install
+
+You need Xcode and Node 22 (`.nvmrc`). There are no dependencies to download.
 
 ```bash
-./scripts/build.sh              # crea build/Grana.app
-./scripts/build.sh --installa   # e la copia in /Applicazioni
+./scripts/build.sh              # makes build/Grana.app
+./scripts/build.sh --installa   # and copies it to /Applications
 ```
 
-La versione sta in `VERSION`. L'app è firmata con il certificato Apple Development del Mac: va bene per usarla qui. Per darla ad altri senza avvisi serve l'account Apple Developer a pagamento.
+The version is in `VERSION`. The app is signed with this Mac's Apple Development certificate, which is fine for using it here. Giving it to others without warnings needs a paid Apple Developer account.
 
-## I tuoi dati
+## Your data
 
-Restano sul Mac, in `~/Library/Application Support/Grana`: `archivio.json`, `immagini/`, `preferenze.json` e in `copie/` una copia dell'archivio per ognuno degli ultimi 14 giorni d'uso.
+It stays on your Mac, in `~/Library/Application Support/Grana`: `archivio.json`, `immagini/`, `preferenze.json` and, in `copie/`, one copy of the library for each of the last 14 days of use.
 
-L'archivio della versione su claude.ai si porta qui da «Archivio», «Scarica una copia», e poi nell'app «Importa un file».
+To bring over the library from the claude.ai version, use “Scarica una copia” in its Archivio (that version is only in Italian), then “Import a file” in the app's Library.
 
 <details>
-<summary><b>Per chi ci mette le mani</b></summary>
+<summary><b>For whoever works on it</b></summary>
 
-### Com'è fatta
+The code, its comments and the saved data are in Italian.
 
-| Cartella | Cosa contiene |
+### How it is built
+
+| Folder | What it holds |
 | --- | --- |
-| `web/` | Grana vera e propria: motore, modelli, interfaccia. Si apre anche in un browser |
-| `mac/` | La finestra, i menu, l'archivio su disco e il programmino MCP, in Swift |
-| `icon/` | L'icona a livelli, da aprire con Icon Composer |
-| `scripts/` | Costruzione e controlli |
-| `docs/` | Le immagini di questa pagina |
-| `marketing/` | Caroselli, testi e gli script che rifanno tutte le immagini |
+| `web/` | Grana itself: engine, presets, interface. It also opens in a browser |
+| `mac/` | The window, the menus, the library on disk and the MCP helper, in Swift |
+| `icon/` | The layered icon, to open with Icon Composer |
+| `scripts/` | Build and checks |
+| `docs/` | The images on this page |
 
-Dentro `web/`:
+Inside `web/`:
 
-- `engine.js`: lo shader WebGL 2 e il disegno a riquadri
-- `presets.js`: campi del documento (`DOC0`, `FX0`), limiti (`LIM`, `ENUM`), modelli (`GALLERY`)
-- `app.js`: interfaccia; `lib.js`: archivio; `export.js` e `video.js`: scrittura dei file
-- `native.js`: ponte con l'app; nel browser non fa niente
-- `agent.js` e `tools.json`: quello che possono fare gli agenti
+- `engine.js`: the WebGL 2 shader and tiled drawing
+- `presets.js`: document fields (`DOC0`, `FX0`), limits (`LIM`, `ENUM`), presets (`GALLERY`)
+- `app.js`: interface; `lib.js`: library; `export.js` and `video.js`: writing files
+- `lingua.js` and `lang/`: languages
+- `native.js`: bridge to the app; does nothing in a browser
+- `agent.js` and `tools.json`: what agents can do
 
-### Aggiungere cose
+### Adding things
 
-- **Un modello**: una riga nella sua categoria in `GALLERY`. Il nome dev'essere unico e poi non cambia più, perché i preferiti lo usano.
-- **Un tipo di gradiente**: campi e limiti in `presets.js`, disegno in `engine.js`, comandi in `TABS.gradiente` e voce in `TYPES` in `app.js`, nome in `tools.json`.
-- **Un effetto**: campi in `FX0`, limiti in `LIM` e `ENUM`, funzione nello shader, blocco in `TABS.texture`.
+- **A text**: write it in Italian inside `tr('…')`, then add it to every dictionary in `web/lang/`. `node scripts/lingue.mjs` lists what is missing, and the build stops until nothing is. When one Italian word needs two translations, add a context: `tr('Righe|griglia')`.
+- **A preset**: one line in its category in `GALLERY`. The Italian name must be unique and never changes afterwards, because favorites use it. Translated names go in the `nomi` part of the dictionaries.
+- **A gradient type**: fields and limits in `presets.js`, drawing in `engine.js`, controls in `TABS.gradiente` and an entry in `TYPES` in `app.js`, name in `tools.json`.
+- **An effect**: fields in `FX0`, limits in `LIM` and `ENUM`, a function in the shader, a block in `TABS.texture`.
 
-Gli agenti vedono da soli i parametri nuovi: `parametri` li legge dal pannello. `scripts/check.mjs`, che parte a ogni costruzione, avvisa se `tools.json` è rimasto indietro.
+Agents see new parameters on their own: `parametri` reads them from the panel. `scripts/check.mjs`, which runs on every build, warns if `tools.json` has fallen behind.
 
-I campi nuovi devono avere un valore predefinito che lascia identici i gradienti già salvati.
+New fields need a default value that leaves saved gradients identical.
 
-Per lavorare sull'interfaccia senza ricostruire, e con un archivio di prova:
+To work on the interface without rebuilding, with a test library:
 
 ```bash
 open -n --env GRANA_WEB="$PWD/web" --env GRANA_DATI=Grana-prova build/Grana.app
 ```
 
-### Rifare le immagini
-
-Schermate, caroselli e figure di questa pagina escono da Grana stessa. `./marketing/fai.sh` le rifà tutte, con un archivio di prova; `./marketing/fai.sh impagina` rifà solo l'impaginazione.
+Add `--args -AppleLanguages "(de)"` to try a language without touching your settings.
 
 </details>
 
 ---
 
-Il carattere è [Archivo](https://github.com/Omnibus-Type/Archivo), di Omnibus-Type, con licenza OFL.
+The typeface is [Archivo](https://github.com/Omnibus-Type/Archivo), by Omnibus-Type, under the OFL license.
