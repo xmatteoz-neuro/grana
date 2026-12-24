@@ -53,7 +53,8 @@ const tela = { c: el('canvas', { className: 'tela' }), p: null, atto: null, spor
   dipingi(t) { // false: la scheda grafica non ha finito i fotogrammi prima, si riprova al prossimo
     const p = tela.p, g = p.gl, S = tela.segni; if (p.perso || !tela.atto) { tela.sporca = false; return true; } const finito = x => g.getSyncParameter(x.s, g.SYNC_STATUS) === g.SIGNALED || t - x.t > 400; while (S.length && finito(S[0])) g.deleteSync(S.shift().s);
     if (S.length > 1 && !tela.forza) { if (t - S[0].t > 45 && ++tela.tardi > 20 && tela.fine() * tela.calo > .9) { tela.tardi = 0; tela.calo *= .8; } return false; } tela.tardi = Math.max(0, tela.tardi - .2);
-    tela.misura(); tela.sporca = tela.forza = false; const strati = tela.atto.strati().filter(l => l.s.pronta), giro = cer2 => { for (const { s, ...o } of strati) s.disegna({ ...o, cer2 }); }, T = tela.tinta, k = T ? lim((t - T.t0) / 750) : 1;
+    tela.misura(); tela.sporca = tela.forza = false; const strati = tela.atto.strati().filter(l => l.s.pronta).map((l, i, L) => { const n = L[i + 1]; return n?.cer && n.cer[2] > 4 && (n.velo ?? 1) === 1 ? { ...l, cer: [n.cer[0], n.cer[1], 2 - n.cer[2]] } : l; }), // sotto il cerchio di chi viene dopo non si disegna: due scene intere insieme dimezzano i fotogrammi su molti telefoni
+      giro = cer2 => { for (const { s, ...o } of strati) s.disegna({ ...o, cer2 }); }, T = tela.tinta, k = T ? lim((t - T.t0) / 750) : 1;
     if (k < 1) { const ora = tuo.tav; tuo.tav = T.da; giro(); tuo.tav = ora; giro(tela.cerchio(W / 2, H, dolce(k) * Math.hypot(W / 2, H))); tela.sporca = true; } else { tela.tinta = null; giro(); }
     S.push({ s: g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0), t }); g.flush(); for (const { s } of strati) if (!s.box.classList.contains('fatto')) s.box.classList.add('fatto'); return true;
   } };
@@ -77,7 +78,8 @@ const vive = new Set(); let raf = 0, ultimo = 0, sporcoScorri = true, impaginata
 const gira = () => { if (impaginata) raf ||= requestAnimationFrame(passo); };
 function passo(t) {
   raf = 0; const dt = ultimo ? Math.min(50, t - ultimo) : 16; ultimo = t; let ancora = false; if (sporcoScorri) { sporcoScorri = false; mira(); }
-  for (const a of atti) if (a.muovi && a.v !== a.m) { const d = a.m - a.v; a.v = Math.abs(d) * a.corsa < .3 ? a.m : a.v + d * (1 - Math.exp(-dt / (tocco ? 45 : 60))); a.muovi(a.v); if (a === tela.atto) tela.sporca = true; ancora ||= a.v !== a.m; }
+  for (const a of atti) if (a.muovi && a.v !== a.m) { // insegue lo scorrimento con un filo di ritardo, che si azzera ai due capi: quando la sezione si stacca dallo schermo dev'essere già a posto, anche tornando su
+    const d = a.m - a.v; a.v = Math.abs(d) * a.corsa < .3 ? a.m : lim(a.v + d * (1 - Math.exp(-dt / (tocco ? 45 : 60))), 2 * a.m - 1, 2 * a.m); a.muovi(a.v); if (a === tela.atto) tela.sporca = true; ancora ||= a.v !== a.m; }
   for (const f of vive) if (f(t) === false) vive.delete(f);
   const moto = inMoto(); if (tela.p && !tela.p.perso) { if (tela.p.avanza(misurato)) tela.sporca = tela.forza = true; const c = tela.p && compito(moto); if (c) c.fai(); ancora ||= !!c || attese > 0 || compiti.some(c => c.manca()); } if (tela.p && tela.sporca) { tela.dipingi(t); ancora ||= tela.sporca; }
   if ((ancora || moto || vive.size) && !document.hidden) gira(); else ultimo = 0;
@@ -95,11 +97,20 @@ const lato = () => parseFloat(getComputedStyle(document.body).getPropertyValue('
 /* ---------- materiali: una scena apre un cerchio dentro l'altra ---------- */
 const centri = [[.5, .5], [.7, .45], [.24, .6], [.62, .36], [.38, .5], [.78, .6], [.3, .4]];
 class Rullo {
-  constructor(sez, scene, c = centri) { Object.assign(this, { sez, scene, c, i: -1, k: 1 }); scene.forEach((s, j) => { s.rullo = this; s.posto = j; }); }
+  constructor(sez, scene, c = centri) { Object.assign(this, { sez, scene, c, i: -1, k: 1 }); scene.forEach((s, j) => { s.rullo = this; s.posto = j; s.pezzi = [...s.box.children].filter(n => !n.matches('.scritta')).map(n => ({ n })); }); }
+  posa() { for (const s of this.scene) for (const p of s.pezzi) Object.assign(p, { x: p.n.offsetLeft, y: p.n.offsetTop, w: p.n.offsetWidth, h: p.n.offsetHeight }); }
+  /* Il cerchio taglia anche quello che sta sopra la tela. Una maschera grande come lo schermo costa metà dei fotogrammi su Android: a scena viva si taglia solo il cartellino, e solo mentre il bordo del cerchio lo attraversa.
+     La scena intera si ritaglia finché mostra il fondo di riserva; dove la tela non c'è proprio, sfuma */
+  taglia(q, dentro) {
+    const [X, Y, r] = this.cer, cerchio = (x, y, w, h) => dentro ? `circle(${r.toFixed(1)}px at ${(X - x).toFixed(1)}px ${(Y - y).toFixed(1)}px)` : `path(evenodd,"M0 0H${w}V${h}H0ZM${(X - x - r).toFixed(1)} ${(Y - y).toFixed(1)}a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 -${(2 * r).toFixed(1)} 0Z")`;
+    const viva = q.box.classList.contains('fatto'); q.box.style.clipPath = viva ? 'none' : cerchio(0, 0, W, H);
+    for (const { n, x, y, w, h } of q.pezzi) { const vicino = Math.hypot(Math.max(x - X, 0, X - x - w), Math.max(y - Y, 0, Y - y - h)), lontano = Math.hypot(Math.max(Math.abs(x - X), Math.abs(x + w - X)), Math.max(Math.abs(y - Y), Math.abs(y + h - Y))), bordo = viva && vicino < r && lontano > r; n.style.clipPath = bordo ? cerchio(x, y, w, h) : 'none'; n.style.visibility = viva && !bordo && lontano <= r !== dentro ? 'hidden' : ''; }
+  }
+  intera(q) { q.box.style.clipPath = 'none'; q.box.style.opacity = 1; for (const { n } of q.pezzi) { n.style.clipPath = 'none'; n.style.visibility = ''; } }
   scorri(p) { // la tela disegna i gradienti; qui si ritagliano cartellini e fondi di riserva, con lo stesso cerchio
-    const n = this.scene.length, f = p * n, i = Math.min(n - 1, Math.floor(f)), k = i ? dolce((f - i) / .62) : 1, [x, y] = i === 1 && this.inizio ? this.inizio() : this.c[i % this.c.length], r0 = i === 1 && this.inizio && k > 0 ? lente.lato() * .5 : 0, r = mix(r0, Math.hypot(Math.max(x, 1 - x) * W, Math.max(y, 1 - y) * H), k); if (!calma) this.scene.forEach((q, j) => q.vai?.((f - j - .12) / .84)); // ogni scena si apre nella prima parte del suo tratto e poi resta
-    this.cer = [x * W, y * H, r]; const X = (x * W).toFixed(1), Y = (y * H).toFixed(1), R = r.toFixed(1), s2 = (2 * r).toFixed(1);
-    this.scene.forEach((q, j) => { const s = q.box.style, on = j === i || j === i - 1 && k < 1; s.visibility = on ? 'visible' : 'hidden'; if (!on || k >= 1) { s.clipPath = 'none'; s.opacity = 1; return; } if (calma) { s.opacity = j === i ? k : 1 - k; return; } s.clipPath = j === i ? `circle(${R}px at ${X}px ${Y}px)` : `path(evenodd,"M0 0H${W}V${H}H0ZM${(x * W - r).toFixed(1)} ${Y}a${R} ${R} 0 1 0 ${s2} 0a${R} ${R} 0 1 0 -${s2} 0Z")`; });
+    const n = this.scene.length, f = p * n, i = Math.min(n - 1, Math.floor(f)), k = i ? dolce((f - i) / (tocco ? .62 : .5)) : 1, [x, y] = i === 1 && this.inizio ? this.inizio() : this.c[i % this.c.length], r0 = i === 1 && this.inizio && k > 0 ? lente.lato() * .5 : 0, r = mix(r0, Math.hypot(Math.max(x, 1 - x) * W, Math.max(y, 1 - y) * H), k); if (!calma) this.scene.forEach((q, j) => q.vai?.((f - j - .12) / .84)); // ogni scena si apre nella prima parte del suo tratto e poi resta
+    this.cer = [x * W, y * H, r];
+    this.scene.forEach((q, j) => { const s = q.box.style, on = j === i || j === i - 1 && k < 1; s.visibility = on ? 'visible' : 'hidden'; if (!on || k >= 1) return this.intera(q); if (calma) { s.opacity = j === i ? k : 1 - k; return; } if (!tela.p) { s.opacity = j === i ? lim((k - .35) / .3) : 1; return; } this.taglia(q, j === i); });
     if (i !== this.i) { this.i = i; this.cambia?.(i); } this.k = k;
   }
   strati() { const { i, k, scene } = this; if (i < 0) return []; if (k >= 1) return [{ s: scene[i] }]; return [{ s: scene[i - 1] }, calma ? { s: scene[i], velo: k } : { s: scene[i], cer: tela.cerchio(...this.cer) }]; }
@@ -111,17 +122,18 @@ const rulloM = new Rullo($('#materie'), $$('#materie .scena').map(s => {
 }));
 
 /* ---------- la lente dell'apertura: la disegna la tela, l'elemento ci mette l'ombra e il tocco ---------- */
-const lente = { c: $('#lente'), x: .6, y: .5, tx: .6, ty: .5, da: -1e9, velo: 0, prima: 0 };
+const lente = { c: $('#lente'), x: .6, y: .5, tx: .6, ty: .5, da: -1e9, velo: 0, prima: 0, ora: 0, dentro: false }; // dentro: il cerchio del materiale dopo ha preso il suo posto, e tornando su glielo restituisce
 lente.lato = () => Math.round(Math.min(W, H) * (W < 700 ? .5 : .42)); rulloM.inizio = () => [lente.x, lente.y];
 const lenteDoc = (w, h) => { const d = materia('Grain', w, h); Object.assign(d.fx.liquid, { on: true, kind: 'lente', x: lente.x, y: lente.y, size: lente.lato() * 720 / Math.sqrt(w * h), refr: 62, disp: 45, edge: 62, zoom: 24, hi: 80, shadow: 0 }); return d; };
 lente.s = new Scena('Lente', rulloM.scene[0].box, lenteDoc, { testo: rulloM.scene[0].testo }); lente.s.rinuncia = () => { lente.s.perso = true; };
 compiti.splice(1, 0, compiti.pop()); lente.s.id = rulloM.scene[0].id; lente.s.vicino = () => tela.atto === atti[0] && rulloM.i <= 0; // la stessa scritta dell'apertura
 { const base = rulloM.strati; rulloM.strati = function () { const L = base.call(this); if (this.i === 0 && lente.velo > 0) L.push({ s: lente.s, cer: tela.cerchio(lente.x * W, lente.y * H, lente.lato() * .506), velo: lente.velo }); return L; }; }
 lente.passo = t => {
-  const c = lente.c.style, dt = lente.prima ? Math.min(50, t - lente.prima) : 16; lente.prima = t; if (rulloM.i > 0 || !lente.vista || !tela.p || lente.s.perso) { c.opacity = lente.velo = lente.prima = 0; c.pointerEvents = 'none'; return tela.p && lente.vista && !lente.s.perso ? undefined : false; } if (!lente.s.pronta || rulloM.scene[0].piega || tela.p.perso) return;
-  const mio = t - lente.da < 2600, q = 1 - Math.exp(-dt / (mio ? 67 : 270)); if (!mio && !calma) { const a = t / 5200; lente.tx = .5 + Math.cos(a) * .3; lente.ty = .47 + Math.sin(a * 1.6) * .2; } if (!lente.velo) { lente.x = lente.tx; lente.y = lente.ty; } lente.x = mix(lente.x, lente.tx, q); lente.y = mix(lente.y, lente.ty, q); lente.velo = calma ? 1 : Math.min(1, lente.velo + dt / 450);
+  const c = lente.c.style, dt = lente.prima ? Math.min(50, t - lente.prima) : 16; lente.prima = t; if (rulloM.i > 0 || !lente.vista || !tela.p || lente.s.perso) { c.opacity = lente.velo = lente.prima = 0; c.pointerEvents = 'none'; lente.dentro = rulloM.i > 0; return false; } if (!lente.s.pronta || rulloM.scene[0].piega || tela.p.perso) return;
+  const mio = t - lente.da < 2600, q = 1 - Math.exp(-dt / (mio ? 67 : 270)); if (lente.dentro) { lente.dentro = false; lente.velo = 1; } if (!mio && !calma) { const a = (lente.ora += dt) / 5200; lente.tx = .5 + Math.cos(a) * .3; lente.ty = .47 + Math.sin(a * 1.6) * .2; } if (!lente.velo) { lente.x = lente.tx; lente.y = lente.ty; } lente.x = mix(lente.x, lente.tx, q); lente.y = mix(lente.y, lente.ty, q); lente.velo = calma ? 1 : Math.min(1, lente.velo + dt / 450);
   const L = lente.lato(); c.width = c.height = L + 'px'; c.transform = `translate(${lente.x * W - L / 2}px,${lente.y * H - L / 2}px)`; c.opacity = lente.velo; c.pointerEvents = ''; tela.sporca = true; if (calma && Math.hypot(lente.x - lente.tx, lente.y - lente.ty) < .001) return false;
 };
+rulloM.cambia = i => { if (!i && tela.p) vive.add(lente.passo); };
 /* col mouse la lente segue il puntatore. Col dito lo schermo scorre sempre: la lente si sposta toccando un punto, o trascinandola di lato */
 { const s = $('#materie .scena'), c = lente.c, va = e => { if (e.target.closest('a')) return; const r = s.getBoundingClientRect(); lente.tx = (e.clientX - r.left) / W; lente.ty = (e.clientY - r.top) / H; lente.da = performance.now(); if (tela.p) { vive.add(lente.passo); gira(); } }; let giu = null;
   s.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') va(e); }); s.addEventListener('click', e => { if (e.target.closest('a') || !tela.p) return; tocco ? va(e) : piega(); });
@@ -212,29 +224,49 @@ const semi = async v => { // il foglio dei dischi arriva in cinque strisce, una 
   if (!v || chiesto) return; chiesto = true; try { const F = [0, 1, 2, 3, 4].map(i => fetch(`img/campo${i}.webp`).then(r => r.blob())); for (let i = 0; i < 5; i++) { atlante[i] ||= await createImageBitmap(await F[i]); await new Promise(requestAnimationFrame); prato.disegna(); await new Promise(requestAnimationFrame); } } catch { chiesto = false; } prato.vai();
 };
 /* scene: chi usa la tela viva; muovi: l'avanzamento da 0 a 1, già levigato; vista: quanta parte dello schermo occupa */
-const atti = [{ q: '#materie', scene: rulloM.scene, tinge: true, muovi: p => rulloM.scorri(p), strati: () => rulloM.strati(), vista: v => { const era = lente.vista; lente.vista = v > 0 && atti[0].m * 7 < 1; if (lente.vista !== era && tela.p) vive.add(lente.passo); } }, { q: '#finestra', arriva: semi, muovi: p => fin.scorri(p) }, { q: '#campo', arriva: semi, vista: v => { const era = prato.vista; prato.vista = v > 0; if (v && !era) prato.vai(); } }, { q: '#ciclo', scene: [ciclo.s], tinge: true, muovi: p => ciclo.scorri(p), strati: () => [{ s: ciclo.s }] }, { q: '#opere', muovi: p => opere.scorri(p) }, { q: '#parla', scene: rulloP.scene, muovi: p => rulloP.scorri(p), strati: () => rulloP.strati() }, { q: '#tuo', vista: v => barra(0, v > .5) }, { q: '#open', vista: v => barra(1, v > .55) }, { q: '#piede' }];
+const atti = [{ q: '#materie', scene: rulloM.scene, tinge: true, muovi: p => rulloM.scorri(p), strati: () => rulloM.strati(), vista: v => { const era = lente.vista; lente.vista = v > 0; if (lente.vista !== era && tela.p) vive.add(lente.passo); } }, { q: '#finestra', arriva: semi, muovi: p => fin.scorri(p) }, { q: '#campo', arriva: semi, vista: v => { const era = prato.vista; prato.vista = v > 0; if (v && !era) prato.vai(); } }, { q: '#ciclo', scene: [ciclo.s], tinge: true, muovi: p => ciclo.scorri(p), strati: () => [{ s: ciclo.s }] }, { q: '#opere', muovi: p => opere.scorri(p) }, { q: '#parla', scene: rulloP.scene, muovi: p => rulloP.scorri(p), strati: () => rulloP.strati() }, { q: '#tuo', vista: v => barra(0, v > .5) }, { q: '#open', vista: v => barra(1, v > .55) }, { q: '#piede' }];
 for (const a of atti) { a.n = $(a.q); a.palco = a.n.querySelector('.palco'); a.dist = 1e9; } const vicino = q => atti.find(a => a.q === q).dist < H * 1.2;
+/* le soste: col dito un colpo attraversa più schermate, e non se ne guarda nessuna. Sono punti di aggancio del browser, che li conosce prima di partire e ci arriva rallentando da solo.
+   Qui quelle a scena aperta, in avanzamento della sezione, e una per ogni lavoro della striscia. Gli inizi delle altre sezioni sono nel foglio di stile */
+const quieta = n => Array.from({ length: n }, (_, i) => i ? (i + .8) / n : 0), SOSTE = { '#materie': quieta(7), '#finestra': [0, .94], '#ciclo': [1], '#opere': [0, 1], '#parla': quieta(3) };
+function sosta() {
+  for (const a of atti) {
+    const p = [...(SOSTE[a.q] || [])]; if (a.q === '#opere') for (const n of $$('.binario .o')) p.push(lim((n.offsetLeft + n.offsetWidth / 2 - W / 2) / opere.largo)); if (a.q === '#open') { const [uno, , tre] = $$('.apri li'); p.push(a.corsa > 1 && tre.offsetTop > uno.offsetTop ? (tre.offsetTop - H * .09) / a.corsa : 0); } // la seconda riga dei passi, dove c'è
+    // non in pixel: girando il telefono si spostano insieme alla sezione, e chi guarda resta sulla stessa scena
+    a.soste ||= p.map(() => { const n = el('i', { className: 'sosta' }); a.n.append(n); return n; }); p.forEach((k, i) => { a.soste[i].style.top = `calc((100% - 100vh) * ${k})`; });
+  }
+  document.documentElement.classList.add('soste');
+}
+let posto, messo = -1e9, alto = 0; // la sezione che si sta guardando e a che punto; messo: dove abbiamo portato noi la pagina; alto: lo schermo quando si è misurato
+const scorre = () => Math.abs(scrollY - messo) > 1 && $('.palco').clientHeight === alto; // se la finestra è appena cambiata è il browser che sposta la pagina, non chi guarda
+function situa() { // dove comincia e quanto è alta ogni sezione. Se la finestra le ha cambiate si resta nello stesso punto
+  alto = $('.palco').clientHeight; let altra = false; for (const a of atti) { const r = a.n.getBoundingClientRect(), y = r.top + scrollY; altra ||= !(Math.abs(y - a.y) < .5 && Math.abs(r.height - a.h) < .5); a.y = y; a.h = r.height; a.corsa = Math.max(1, a.h - alto); }
+  if (!altra) return; for (const a of atti) a.m = a.v = undefined; sporcoScorri = true; if (posto && !inMoto()) { scrollTo({ top: posto.a.y + posto.k * posto.a.h, behavior: 'instant' }); messo = scrollY; }
+}
+const segna = () => { const y = scrollY, a = atti.filter(a => a.y <= y + 1).pop() || atti[0]; posto = { a, k: (y - a.y) / a.h }; messo = -1e9; };
+const guarda = new ResizeObserver(() => { situa(); if (sporcoScorri) gira(); }); // subito, a ogni cambio di altezza: basta la barra dei preferiti per spostare tutto
 function posa() {
+  if (!impaginata) { situa(); segna(); } // chi arriva da un collegamento a una sezione ci è già sopra, prima che le altezze siano quelle vere
   palco(); const l = lato(), stretto = W < 820; opere.posa(); const giu = stretto ? 260 : W <= 1180 ? 250 : 118; // in basso stanno cartellino e barra
   rulloM.scene.slice(1).forEach(q => { const n = W / H < .8 ? 4 : 1, t = q.testo; while (t.children.length > n) t.lastChild.remove(); while (t.children.length < n) { const c = t.firstChild.cloneNode(true); c.setAttribute('aria-hidden', true); t.append(c); } });
   rulloM.scene.forEach((q, i) => componi(q.testo, i ? { x: /Vinyl|Chrome/.test(q.box.dataset.mat) ? W * .06 : l, y: 70, h: V - 70 - (stretto ? 260 : 130), giu: .5 } : { y: 84, h: V - 84 - (stretto ? 110 : 104), giu: stretto ? .8 : .5 }));
   fin.posa(); prato.posa(); componi(ciclo.s.testo, { y: 40, h: V - 40 - giu, giu: .5 }); rulloP.scene.forEach(q => componi(q.testo, { y: V * .26, h: V * .74 - (stretto ? 290 : W <= 1180 ? 250 : 190), giu: .5 }));
   const t = $('#tuo'), po = $('.porta'); componi(qT.testo, { x: W * .06, y: 20, h: Math.max(140, t.clientHeight - po.offsetHeight - l - 50), giu: .5 }); const pi = $('#piede .scritta'), hp = componi(pi, { y: 24, h: V * .7, giu: 0 }); pi.style.height = hp + 24 + 'px'; componi($('#open .scritta'), { x: 0, y: 0, w: W - 2 * l, h: V * .5, giu: 0 }); $('#open .scritta').style.height = [...$('#open .scritta').children].reduce((a, s) => Math.max(a, +s.dataset.y + s.dataset.z * .8), 0) + 'px';
-  for (const a of atti) { const r = a.n.getBoundingClientRect(); a.y = r.top + scrollY; a.h = r.height; a.corsa = Math.max(1, a.h - H); a.m = a.v = undefined; }
+  rulloM.posa(); rulloP.posa(); situa(); if (tocco) sosta(); for (const a of atti) { a.m = a.v = undefined; guarda.observe(a.n); }
   for (const q of qO) q.posa?.(); if (tela.p) for (const id of [...tela.p.imgs.keys()]) if (id !== 'vuota') tela.p.togli(id); for (const c of compiti) c instanceof Scena ? c.pronta = false : c.sporco = true; tela.sporca = sporcoScorri = impaginata = true; gira();
 }
 function mira() { // dove sta lo scorrimento: di chi è la tela, e fin dove deve arrivare ogni scena
-  const y = scrollY; let chi = null; for (const a of atti) { const d = a.dist = Math.max(a.y - y - H, y - a.y - a.h); if (a.muovi) { const m = lim((y - a.y) / a.corsa); a.m = m; if (a.v === undefined || calma || d > 0 || Math.abs(m - a.v) * a.corsa > H * 1.5) { if (a.v !== m) { a.v = m; a.muovi(m); if (a === tela.atto) tela.sporca = true; } } } a.vista?.(d < 0 ? (Math.min(y + H, a.y + a.h) - Math.max(y, a.y)) / H : 0); if (d < H * .9) a.arriva?.(true); if (a.scene && d < H * .9 && (!chi || d < chi.dist)) chi = a; } if (chi && tela.p) tela.metti(chi);
+  const y = scrollY; let chi = null; if (scorre()) segna(); for (const a of atti) { const d = a.dist = Math.max(a.y - y - H, y - a.y - a.h); if (a.muovi) { const m = lim((y - a.y) / a.corsa); a.m = m; if (a.v === undefined || calma || d > 0 || Math.abs(m - a.v) * a.corsa > H * 1.5) { if (a.v !== m) { a.v = m; a.muovi(m); if (a === tela.atto) tela.sporca = true; } } } a.vista?.(d < 0 ? (Math.min(y + H, a.y + a.h) - Math.max(y, a.y)) / H : 0); if (d < H * .9) a.arriva?.(true); if (a.scene && d < H * .9 && (!chi || d < chi.dist)) chi = a; } if (chi && tela.p) tela.metti(chi);
 }
-addEventListener('scroll', () => { scorso = performance.now(); sporcoScorri = true; gira(); }, { passive: true }); document.addEventListener('visibilitychange', gira);
-{ let w = innerWidth, h = innerHeight, g; addEventListener('resize', () => { clearTimeout(g); g = setTimeout(() => { if (innerWidth === w && Math.abs(innerHeight - h) < 140) return; w = innerWidth; h = innerHeight; posa(); }, 160); }); }
+addEventListener('scroll', () => { if (scorre()) scorso = performance.now(); sporcoScorri = true; gira(); }, { passive: true }); document.addEventListener('visibilitychange', gira);
+{ let g; addEventListener('resize', () => { clearTimeout(g); g = setTimeout(() => { if (impaginata && (W !== document.documentElement.clientWidth || H !== $('.palco').clientHeight)) posa(); }, 160); }); } // la barra del telefono che si ritira non cambia nessuna delle due
 
 /* ---------- avvio: appena c'è il carattere si disegna l'apertura, il resto si prepara dietro ---------- */
 const fermo = () => { document.body.classList.add('fermo'); tela.lascia(); tela.c.remove(); tela.p = null; for (const q of qO) q.rinuncia(); };
 function tara() { // quanto costa un milione di pixel, tolto il tempo che ci mette comunque la risposta
   const p = tela.p, g = p.gl, b = new Uint8Array(4), s = rulloM.scene[0], c = tela.c, m = Math.min(512, c.width, c.height), giro = (n, lato) => { g.enable(g.SCISSOR_TEST); g.scissor(0, 0, lato, lato); const t = performance.now(); for (let i = 0; i < n; i++) s.disegna({}); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); g.disable(g.SCISSOR_TEST); return performance.now() - t; };
   giro(1, m); const vuoto = Math.min(giro(3, 1), giro(3, 1)); costo = Math.max(.3, (Math.min(giro(3, m), giro(3, m)) - vuoto) / 3 / (m * m / 1e6)) * 2; // le scene più ricche costano il doppio dell'apertura
-  const k = tela.fine(), giusto = Math.sqrt(14 / costo * 1e6 / (W * H)); tela.calo = lim(giusto / k, Math.min(1, .8 / k), 1); tela.sporca = tela.forza = true; return costo * W * H * (k * tela.calo) ** 2 / 1e6 < 110;
+  const k = tela.fine(), giusto = Math.sqrt((tocco ? 9 : 14) / costo * 1e6 / (W * H)); tela.calo = lim(giusto / k, Math.min(1, .8 / k), 1); tela.sporca = tela.forza = true; return costo * W * H * (k * tela.calo) ** 2 / 1e6 < 110;
 }
 tinta(0); document.fonts.load('600 100px ArchivoLargo').catch(() => {}).then(() => {
   posa(); tela.misura(); try { tela.p = new Pennello(tela.c); } catch { return fermo(); } let via; tela.p.suPerso = () => { tela.lascia(); via = setTimeout(fermo, 6000); }; tela.p.suTorna = () => { clearTimeout(via); for (const c of compiti) { c.pronta = false; c.sporco = true; } tela.segni = []; tela.sporca = true; gira(); };
