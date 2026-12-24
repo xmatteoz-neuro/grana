@@ -43,9 +43,9 @@ function forma(campioni, { testo, rete } = {}) {
   for (const n of NULLI) if (campioni.every(c => [...c[n]].every(v => !v))) f = f.replace(new RegExp(`uniform (float|vec\\d) ${n};`), (_, t) => `const ${t} ${n}=${t}(0.);`);
   if (rete) f = riscrivi(f, 'void surface(vec2 tx)', VINILE);
   if (testo) { f = scambia(f, 'textureLod(uImg,', 'scritta('); f = scambia(f, 'vec4 photo(vec2 p){', 'uniform vec3 uCrema; vec4 scritta(vec2 t,float l){ return vec4(uCrema,textureLod(uImg,t,l).r); }\nvec4 photo(vec2 p){'); }
-  f = scambia(f, 'void main(){', `uniform vec3 uCer,uCer2; uniform float uVelo; // due cerchi che ritagliano (centro e raggio in pixel; col raggio negativo si disegna solo fuori) e quanto si vede
+  f = scambia(f, 'void main(){', `uniform vec3 uCer,uCer2; uniform float uVelo; // due cerchi che ritagliano (centro e raggio in pixel) e quanto si vede
 void main(){
-  float lontano=length(gl_FragCoord.xy-uCer.xy),bordo=uVelo*(uCer.z<0.?step(-uCer.z,lontano):clamp(uCer.z-lontano+.5,0.,1.))*clamp(uCer2.z-length(gl_FragCoord.xy-uCer2.xy)+.5,0.,1.); if(bordo<=0.) discard;`); return scambia(f, 'frag=vec4(clamp(c,0.,1.),1.);', 'frag=vec4(clamp(c,0.,1.),bordo);');
+  float bordo=uVelo*clamp(uCer.z-length(gl_FragCoord.xy-uCer.xy)+.5,0.,1.)*clamp(uCer2.z-length(gl_FragCoord.xy-uCer2.xy)+.5,0.,1.); if(bordo<=0.) discard;`); return scambia(f, 'frag=vec4(clamp(c,0.,1.),1.);', 'frag=vec4(clamp(c,0.,1.),bordo);');
 }
 
 class Pennello {
